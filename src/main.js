@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=2f3ecb81';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=2f3ecb81';
-import { WORLDS } from './worlds.js?v=2f3ecb81';
-import { Sound } from './audio.js?v=2f3ecb81';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=e8b1e138';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=e8b1e138';
+import { WORLDS } from './worlds.js?v=e8b1e138';
+import { Sound } from './audio.js?v=e8b1e138';
 
 THREE.ColorManagement.enabled = false;
 
@@ -391,8 +391,9 @@ function splat(x, y, z, color, n, speed, size = 0.5, grav = 14) {
 const stains = [];
 const v3 = new THREE.Vector3();
 function toScreen(x, y, z) { v3.set(x, y, z).project(camera); return [v3.x * 0.5 + 0.5, v3.y * 0.5 + 0.5]; }
-function stain(x, y, z, r) { const [u, v] = toScreen(x, y, z); stains.push({ u, v, r, t: 0, rot: Math.random() * TAU, k: (Math.random() * 4) | 0 }); }
-const splatImgs = [1, 2, 3, 4].map((s) => paintSplat(s + 10, 128));
+// Each pop lets a little more colour into the whole picture at once. It used to
+// spread out from where the orb was, which read as liquid creeping over the scenery.
+function stain(x, y, z, r) { stains.push({ r, t: 0 }); }
 
 // ----------------------------------------------------------- game state
 const sound = new Sound();
@@ -871,19 +872,11 @@ function update(dt, rdt, t) {
     m.material.opacity = Math.min(1, d.life * 1.6) * 0.9;
   }
 
-  // stains bleed into the mask
-  if (stains.length) {
-    maskCtx.globalCompositeOperation = 'lighter';
-    for (let i = stains.length - 1; i >= 0; i--) {
-      const st = stains[i]; st.t += rdt / 1.6;
-      const rr = st.r * (0.35 + easeOut(Math.min(1, st.t)) * 1.5) * 256;
-      maskCtx.save(); maskCtx.translate(st.u * 256, (1 - st.v) * 256); maskCtx.rotate(st.rot); maskCtx.scale(1 / Math.max(1, aspect), Math.min(1, aspect) < 1 ? aspect : 1);
-      maskCtx.globalAlpha = 0.1; maskCtx.drawImage(splatImgs[st.k], -rr * 2, -rr * 2, rr * 4, rr * 4);
-      maskCtx.restore();
-      if (st.t >= 1) stains.splice(i, 1);
-    }
-    maskCtx.globalCompositeOperation = 'source-over'; maskCtx.globalAlpha = 1;
-    maskTex.needsUpdate = true;
+  // stains fade the colour in, evenly
+  for (let i = stains.length - 1; i >= 0; i--) {
+    const st = stains[i], step = Math.min(rdt / 1.6, 1 - st.t); st.t += step;
+    U.uReveal.value = Math.min(1, U.uReveal.value + st.r * 0.4 * step);
+    if (st.t >= 1) stains.splice(i, 1);
   }
 }
 

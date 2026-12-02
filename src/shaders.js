@@ -10,16 +10,15 @@ float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*noise(p); p=p*2.
 mat2 rot2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
 `;
 
-// The world starts as a warm grey underpainting. Popping orbs stamps stains
-// into uMask (screen space) and colour bleeds in where the mask is bright.
+// The world starts as a warm grey underpainting. Each pop raises uReveal a
+// little and the colour comes in everywhere at once.
 const UNDER = /* glsl */ `
 uniform sampler2D uMask; uniform vec2 uRes; uniform float uReveal;
 vec3 underpaint(vec3 c){
   float m=clamp(texture2D(uMask, gl_FragCoord.xy/uRes).r+uReveal,0.,1.);
   float l=dot(c,vec3(.3,.59,.11));
   vec3 sep=mix(vec3(l)*vec3(1.12,1.,.84), c, .38)*1.02;
-  float edge=smoothstep(.05,.3,m)*(1.-smoothstep(.3,.8,m));
-  return mix(sep,c,smoothstep(.03,.9,m))*(1.-.1*edge);
+  return mix(sep,c,smoothstep(.03,.9,m));
 }
 `;
 

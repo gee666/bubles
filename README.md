@@ -10,7 +10,7 @@ What is different is how you watch it.
 
 - Every picture is drawn by code at run time. There are no image files in the repo. The sky and the orbs are fragment shaders, so they move all the time. The trees, roofs, reeds and animals are painted onto canvases with a small watercolour routine in `src/paint.js`, then swayed and animated in 3D.
 - The board is a flat sheet hanging in a 3D scene. The camera has eight seats around it: from the side, from under the orbs, from above, far and flat, close and wide. It holds one for four shots, then glides to the next. Aiming works from every seat because the guide dots follow the real path.
-- Each world starts as a grey-brown underpainting. Popping orbs stains it with colour.
+- Each world starts as a grey-brown underpainting. Every pop lets a little more colour in.
 - When a colour is cleared the world changes. The orbs lift off into a flock, the camera flies once around them, the old scenery falls flat and the next one stands up. The orbs come back as something else: fruit, water drops, paper lanterns, spores, small moons.
 - A shot turns into a blob of wet paint while it flies and dries when it lands.
 

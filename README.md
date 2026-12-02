@@ -1,0 +1,30 @@
+# Bubles
+
+A bubble shooter in five painted worlds. Play it at https://gee666.github.io/bubles/
+
+The rules are the ones from the old Bubble Shooter. The board is 17 orbs wide. Three or more of a colour pop for 10 points each, and anything left hanging falls for 20. Shots that pop nothing use up a firefly. When the fireflies run out, new rows come down from the ceiling and you get one firefly fewer next time. Clear a colour off the board and it stops appearing. Clear all six to win. Let the orbs reach the dashed line and you lose.
+
+What is different is how you watch it.
+
+- Every picture is drawn by code at run time. There are no image files in the repo. The sky and the orbs are fragment shaders, so they move all the time. The trees, roofs, reeds and animals are painted onto canvases with a small watercolour routine in `src/paint.js`, then swayed and animated in 3D.
+- The board is a flat sheet hanging in a 3D scene. Each world seats the camera somewhere else. Big shots cut to slow motion from the side, from above or from under the falling orbs.
+- Each world starts as a grey-brown underpainting. Popping orbs stains it with colour.
+- When a colour is cleared the world changes. The orbs lift off into a flock, the camera flies once around them, the old scenery falls flat and the next one stands up. The orbs come back as something else: fruit, water drops, paper lanterns, spores, small moons.
+- A shot turns into a blob of wet paint while it flies and dries when it lands.
+
+## Run it locally
+
+No build step. Serve the folder with any static server and open `index.html`.
+
+    python -m http.server 8000
+
+Add `?debug` to the URL for a few console helpers on `window.__dbg`.
+
+## Files
+
+- `src/main.js` is the game, the camera and the render loop.
+- `src/shaders.js` has the GLSL for the sky, the scenery layers and the orbs.
+- `src/worlds.js` describes the five worlds and paints their scenery.
+- `src/paint.js` is the brush kit.
+- `src/audio.js` synthesises all sound with Web Audio.
+- `vendor/three.module.min.js` is three.js r160.

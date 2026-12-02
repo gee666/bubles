@@ -1,0 +1,246 @@
+// GLSL for the three kinds of thing on screen: the sky, flat painted scenery
+// layers, and the orbs. Nothing here samples a pre-made picture of an orb or a
+// sky. Both are drawn per pixel, every frame, so they can move and morph.
+
+const NOISE = /* glsl */ `
+float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+float fbm(vec2 p){ float a=.5, s=0.; for(int i=0;i<4;i++){ s+=a*noise(p); p=p*2.03+17.1; a*=.5; } return s; }
+mat2 rot2(float a){ float c=cos(a), s=sin(a); return mat2(c,-s,s,c); }
+`;
+
+// The world starts as a warm grey underpainting. Popping orbs stamps stains
+// into uMask (screen space) and colour bleeds in where the mask is bright.
+const UNDER = /* glsl */ `
+uniform sampler2D uMask; uniform vec2 uRes; uniform float uReveal;
+vec3 underpaint(vec3 c){
+  float m=clamp(texture2D(uMask, gl_FragCoord.xy/uRes).r+uReveal,0.,1.);
+  float l=dot(c,vec3(.3,.59,.11));
+  vec3 sep=mix(vec3(l)*vec3(1.12,1.,.84), c, .38)*1.02;
+  float edge=smoothstep(.05,.3,m)*(1.-smoothstep(.3,.8,m));
+  return mix(sep,c,smoothstep(.03,.9,m))*(1.-.1*edge);
+}
+`;
+
+export const SKY_VS = /* glsl */ `
+varying vec2 vUv;
+void main(){ vUv=uv; gl_Position=vec4(position.xy,1.,1.); }
+`;
+
+export const SKY_FS = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+uniform vec3 cTop,cMid,cHor,cLow,cGlow;
+uniform float uHor,uStars,uMoon,uMoonR,uWater,uMist,uRays,uMilky,uCloud,uGlowAmt,uAurora,uTime,uAspect,uWarp,uZoom;
+uniform vec2 uMoonPos,uGlowPos,uPan;
+${NOISE}
+${UNDER}
+void main(){
+  vec2 p=(vUv-.5)*2.; p.x*=uAspect; p*=uZoom; p+=uPan;
+  // during a world change the whole sky is stirred like wet paint
+  if(uWarp>0.){
+    float a=uWarp*2.4*exp(-length(p)*.7);
+    p=rot2(a)*p; p+=uWarp*.35*(vec2(fbm(p*1.5+uTime*.4),fbm(p*1.5-uTime*.4+7.))-.5);
+  }
+  float boil=floor(uTime*6.);
+  float w=fbm(p*1.3+vec2(uTime*.012,0.))-.5;
+  float w2=fbm(p*vec2(.6,3.2)+vec2(-uTime*.008,3.));
+  float h=p.y-uHor;
+  float t=clamp(h/(1.-uHor)+w*.28,0.,1.);
+  vec3 col=mix(cHor,cMid,smoothstep(0.,.45,t));
+  col=mix(col,cTop,smoothstep(.35,1.,t));
+  col*=.88+.26*w2;
+  float gd=length((p-uGlowPos)*vec2(.55,1.));
+  col+=cGlow*uGlowAmt*exp(-gd*gd*2.2)*(.85+.15*sin(uTime*.3));
+  float up=smoothstep(0.,.3,h);
+  // milky band
+  float mb=exp(-pow((p.y-p.x*.42-.3)*2.3,2.));
+  col+=uMilky*mb*vec3(.11,.11,.17)*(.4+fbm(p*3.+5.))*up;
+  // stars on a jittered grid, two sizes
+  for(int k=0;k<2;k++){
+    float sc=k==0?16.:34.;
+    vec2 sp=p*sc+float(k)*13.7; vec2 id=floor(sp); vec2 f=fract(sp)-.5;
+    float rnd=hash(id); vec2 o=vec2(hash(id+3.1),hash(id+7.7))-.5;
+    float d=length(f-o*.7);
+    float tw=.55+.45*sin(uTime*(.8+rnd*3.)+rnd*40.);
+    float on=step(rnd,uStars*(k==0?.35:.6));
+    col+=on*up*tw*smoothstep(.05+.05*hash(id+1.3),0.,d)*vec3(1.,.93,.8)*(k==0?.9:.5);
+  }
+  // aurora curtains
+  if(uAurora>0.){
+    float ax=p.x*1.4+fbm(vec2(p.x*.8,uTime*.05))*1.6;
+    float cur=pow(noise(vec2(ax*2.,uTime*.08)),2.)*smoothstep(.0,.5,h)*smoothstep(1.1,.3,h);
+    float fine=.6+.4*noise(vec2(ax*14.,p.y*1.5-uTime*.2));
+    col+=uAurora*cur*fine*mix(vec3(.2,.55,.42),vec3(.45,.3,.55),noise(vec2(ax,uTime*.03)))*.55;
+  }
+  // slow dark clouds
+  float cl=smoothstep(.5,.74,fbm(p*vec2(.9,2.6)+vec2(uTime*.014,0.)+9.));
+  col=mix(col,col*.5+cTop*.22,cl*uCloud*smoothstep(-.05,.3,h));
+  // moon, with a hand-cut edge that boils
+  float md=length(p-uMoonPos);
+  float disc=smoothstep(uMoonR+.008,uMoonR-.008,md+(noise(p*26.+boil)-.5)*.012);
+  vec3 moonc=vec3(.92,.88,.74)*(.82+.2*fbm(p*8.+2.));
+  col=mix(col,moonc,disc*uMoon*up);
+  col+=uMoon*vec3(.5,.56,.5)*.32*exp(-md*2.4);
+  // shafts of light between trunks
+  float rays=pow(noise(vec2(p.x*2.2+p.y*.55+uTime*.02,1.)),2.)*smoothstep(-.9,.6,p.y);
+  col+=uRays*rays*vec3(.10,.19,.17);
+  // mist on the horizon
+  float mist=exp(-abs(h)*5.)*(.45+.55*fbm(p*vec2(1.,4.)+vec2(uTime*.025,0.)));
+  col=mix(col,cHor*1.15+.05,mist*uMist);
+  if(h<0.){
+    float dp=-h/(1.+uHor);
+    vec3 land=mix(cHor*.45,cLow,smoothstep(0.,.45,dp))*(.85+.3*w2);
+    vec3 wat=mix(cHor*.7,cLow,smoothstep(0.,.8,dp));
+    float rip=noise(vec2(p.x*3./(dp+.15),dp*60.-uTime*.6));
+    wat*=.82+.36*rip;
+    float lx=mix(uGlowPos.x,uMoonPos.x,uMoon);
+    float gx=abs(p.x-lx+(rip-.5)*.1)/(.07+dp*.5);
+    float glit=smoothstep(1.,0.,gx)*smoothstep(.5,.78,noise(vec2(p.x*38.,dp*90.-uTime*.9)));
+    wat+=glit*mix(cGlow,vec3(.92,.88,.74),uMoon)*.6*(1.-dp*.6);
+    col=mix(land,wat,uWater);
+  }
+  col*=.93+.14*noise(gl_FragCoord.xy*.7+boil*3.);
+  gl_FragColor=vec4(underpaint(col),1.);
+}
+`;
+
+export const FLAT_VS = /* glsl */ `
+uniform float uTime,uSway,uSpeed,uPhase,uFlip;
+varying vec2 vUv;
+void main(){
+  vUv=uv;
+  float h=mix(uv.y,1.-uv.y,uFlip);
+  vec4 wp=modelMatrix*vec4(position,1.);
+  float g=sin(uTime*uSpeed+wp.x*.35+uPhase)+.5*sin(uTime*uSpeed*2.3+wp.x*.9+uPhase*2.);
+  wp.x+=g*uSway*h*h;
+  gl_Position=projectionMatrix*viewMatrix*wp;
+}
+`;
+
+export const FLAT_FS = /* glsl */ `
+precision highp float;
+uniform sampler2D map; uniform vec3 uTint; uniform float uOpacity,uPaint;
+varying vec2 vUv;
+${UNDER}
+void main(){
+  vec4 t=texture2D(map,vUv);
+  vec3 c=t.rgb*uTint;
+  gl_FragColor=vec4(mix(c,underpaint(c),uPaint),t.a*uOpacity);
+}
+`;
+
+export const ORB_VS = /* glsl */ `
+attribute vec4 iA; // xyz, scale
+attribute vec4 iB; // colour index, seed, rotation, wetness
+attribute vec4 iC; // stretch dir xy, stretch amount, alpha
+varying vec2 vP; varying vec4 vB; varying float vAlpha;
+void main(){
+  vec2 q=position.xy;
+  vP=q*1.45; vB=iB; vAlpha=iC.w;
+  vec2 d=iC.xy; float s=iC.z;
+  vec2 along=d*dot(q,d), perp=q-along;
+  vec2 qq=along*(1.+s)+perp*(1.-s*.35);
+  vec4 mv=viewMatrix*vec4(iA.xyz,1.);
+  mv.xy+=qq*iA.w*.5*1.45;
+  gl_Position=projectionMatrix*mv;
+}
+`;
+
+export const ORB_FS = /* glsl */ `
+precision highp float;
+varying vec2 vP; varying vec4 vB; varying float vAlpha;
+uniform vec3 uPal[6];
+uniform float uTime,uGloss,uGlow,uFuzz,uRibs,uCrater,uClear,uStem,uGrey;
+${NOISE}
+float seg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
+float motif(vec2 q,int k){
+  if(k==0){ return max(length(q)-.34, -(length(q-vec2(.16,.08))-.29)); }
+  if(k==1){ float an=atan(q.y,q.x); return length(q)-(.09+.3*pow(abs(cos(an*4.)),10.)); }
+  if(k==2){ vec2 u=rot2(.6)*q; float d=max(length(u-vec2(.22,0.))-.42,length(u+vec2(.22,0.))-.42); return max(d,-(abs(u.x)-.014)); }
+  if(k==3){ float d=1.; for(int i=-1;i<=1;i++){ d=min(d,abs(q.y-float(i)*.2-sin(q.x*11.+float(i))*.055)-.036); } return max(d,abs(q.x)-.4); }
+  if(k==4){
+    vec2 a=vec2(-.32,.14), b=vec2(-.06,-.1), c=vec2(.1,.2), e=vec2(.33,-.06);
+    float d=min(min(length(q-a),length(q-b)),length(q-c))-.065; d=min(d,length(q-e)-.09);
+    return min(d,min(min(seg(q,a,b),seg(q,b,c)),seg(q,c,e))-.014);
+  }
+  return min(abs(length(q)-.27)-.04, length(q)-.075);
+}
+void main(){
+  vec2 p=vP; float seed=vB.y, wet=vB.w;
+  int ci=int(vB.x+.5);
+  float boil=floor(uTime*7.);
+  float ang=atan(p.y,p.x), r=length(p);
+  // the hand-drawn edge redraws itself a few times a second
+  float wob=(noise(vec2(ang*2.+seed*9.,boil*.7+seed))-.5)*.04;
+  wob+=wet*(noise(vec2(ang*1.6+seed*3.,uTime*5.+seed))-.5)*.34;
+  float fz=uFuzz*(1.-wet);
+  float fuzz=fz*(noise(vec2(ang*13.+seed*5.,uTime*.9))-.3)*.2;
+  float R=.94+wob+fuzz-wet*.06;
+  float aa=fwidth(r)*1.3+fz*.05;
+  float body=smoothstep(R+aa,R-aa,r);
+  vec2 q=rot2(vB.z)*p;
+  vec3 base=uPal[ci];
+  float flow=uTime*(.06+wet*1.3);
+  float pg=fbm(q*1.8+seed*13.+vec2(flow,-flow*.7));
+  float gran=noise(q*36.+seed*7.);
+  float z=sqrt(max(0.,1.-r*r/(R*R)));
+  vec3 n=vec3(p/R,z);
+  float dif=dot(n,normalize(vec3(-.5,.6,.65)));
+  float band=dif+(pg-.5)*.55;
+  float sh=smoothstep(.02,.2,band)*.5+smoothstep(.45,.62,band)*.5;
+  vec3 c=base*mix(.6,1.1,sh);
+  c=mix(c,c*vec3(.88,.93,1.12),(1.-sh)*.35);
+  c*=(.9+.2*pg)*(.95+.1*gran);
+  c*=1.-.3*smoothstep(R-.24,R,r);
+  // moon style: craters and a slow terminator
+  float cr=smoothstep(.52,.68,fbm(q*3.2+seed*31.));
+  c=mix(c,c*.72,cr*uCrater);
+  float ph=dot(n.xy,vec2(cos(uTime*.12+seed*6.),sin(uTime*.12+seed*6.)));
+  c*=1.-uCrater*.4*smoothstep(-.1,.7,ph);
+  // lantern style: paper ribs and a flame inside
+  float lon=asin(clamp(q.x/max(.05,sqrt(max(0.,1.-q.y*q.y))),-1.,1.));
+  float rib=1.-smoothstep(0.,.09,abs(fract(lon*1.45+.5)-.5));
+  c=mix(c,c*.66,rib*uRibs*.7);
+  float fl=.82+.18*sin(uTime*(3.+seed*4.)+seed*50.)*noise(vec2(uTime*2.,seed*9.));
+  c+=uGlow*(base*(1.-r*r)*.8+vec3(.4,.27,.1)*exp(-r*r*5.))*fl;
+  // drop style: clear middle, bright rim, rings travelling inward
+  float alphaBody=mix(1.,.34+.66*smoothstep(.3,1.,r),uClear);
+  c=mix(c,c*1.2+.07,uClear*smoothstep(.5,1.,r));
+  c+=uClear*.09*sin(r*17.+uTime*2.+seed*6.);
+  // spore style: glowing specks that breathe
+  float spk=smoothstep(.72,.8,noise(q*7.+seed*3.))*(.5+.5*sin(uTime*1.7+seed*20.+q.x*5.));
+  c+=uFuzz*spk*(base*.6+.25);
+  // dry-brush highlight
+  float hl=smoothstep(.55,0.,abs(ang-2.3))*smoothstep(.15,0.,abs(r-.66))
+          *smoothstep(.3,.6,noise(vec2(ang*26.+seed,r*5.+boil*.3)));
+  c=mix(c,vec3(.98,.95,.88),hl*(.55+uGloss*.4)*(1.-wet*.6));
+  c+=uGloss*smoothstep(.2,0.,length(p-vec2(-.38,.42)))*.6;
+  // motif
+  float m=motif(q*1.02,ci);
+  vec3 mc=ci==5?base*.34:base*.42;
+  c=mix(c,mc,smoothstep(.02,-.012,m+(noise(q*20.+boil)-.5)*.02)*(1.-wet)*.62);
+  // ink outline, broken
+  float inkN=noise(vec2(ang*3.+seed*17.,boil+seed));
+  float ink=smoothstep(.055,0.,abs(r-R+.025))*smoothstep(.22,.4,inkN)*(1.-wet)*(1.-fz*.8)*(1.-uClear*.4);
+  c=mix(c,vec3(.13,.09,.08),ink*.82);
+  // fruit style: a stalk and one leaf above the orb
+  float st=0.;
+  if(uStem>0.){
+    vec2 s0=vec2(.02,.86), s1=vec2(.1+.04*sin(uTime*1.3+seed*9.),1.24);
+    st=smoothstep(.035,.015,seg(p,s0,s1));
+    vec2 u=rot2(-.9)*(p-vec2(.16,1.14)); 
+    float lf=max(length(u-vec2(.0,.1))-.2,length(u+vec2(.0,.1))-.2);
+    float la=smoothstep(.02,0.,lf);
+    st=max(st,la)*uStem*(1.-wet);
+    c=mix(c,mix(vec3(.16,.11,.09),vec3(.3,.36,.2),la),st*(1.-body));
+  }
+  float a=max(body*alphaBody,st);
+  float halo=(uGlow*fl+fz*.5)*exp(-max(0.,r-R)*7.)*.42*(1.-body);
+  vec3 outc=mix(base*1.3,c,max(body,st));
+  a=max(a,halo);
+  outc=mix(outc,vec3(dot(outc,vec3(.3,.59,.11)))*.8,uGrey);
+  gl_FragColor=vec4(outc,a*vAlpha);
+}
+`;

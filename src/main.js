@@ -413,10 +413,23 @@ const rig = { yaw: 0, pitch: 0, roll: 0, fov: 30, dolly: 1, tx: CX, ty: CY, tz: 
 const goal = { ...rig };
 let camRate = 2, orbit = 0, idle = 0, idleAmt = 0;
 const pointer = { x: 0, y: 0, sx: 0, sy: 0, has: false };
-// Now and then the camera glides, slowly, to a slightly different seat.
-const seat = { yaw: 0, pitch: 0 };
-const homeView = () => { const v = VIEWS[G.world ? G.world.i : 0]; return { roll: 0, fov: 30, dolly: 1, tx: CX, ty: CY + viewShift, tz: 0, ...v, yaw: v.yaw + seat.yaw, pitch: v.pitch + seat.pitch }; };
-function newSeat() { seat.yaw = (Math.random() - 0.5) * 0.2; seat.pitch = (Math.random() - 0.5) * 0.1; cam(null, 0.25); }
+// The camera has several seats around the board: from the side, from under the
+// orbs, from above, far and flat, close and wide. It takes one, stays there for
+// a few shots, then glides slowly to the next. It never snaps back per shot.
+const SEATS = [
+  { yaw: 0, pitch: 0 },
+  { yaw: 0.5, pitch: -0.06, dolly: 1.05 },
+  { yaw: 0.18, pitch: -0.42, dolly: 1.03, fov: 38 },
+  { yaw: -0.5, pitch: 0.05, dolly: 1.05 },
+  { yaw: 0, pitch: 0, fov: 18 },
+  { yaw: -0.22, pitch: 0.38, dolly: 1.05, fov: 34 },
+  { yaw: 0.32, pitch: -0.2, fov: 46, dolly: 1.0 },
+  { yaw: -0.36, pitch: -0.3, dolly: 1.04 },
+];
+const SEAT_SHOTS = 4;
+let seat = SEATS[0], seatI = 0;
+const homeView = () => { const v = VIEWS[G.world ? G.world.i : 0]; return { roll: 0, fov: 30, dolly: 1, tx: CX, ty: CY + viewShift, tz: 0, ...v, ...seat, yaw: v.yaw + seat.yaw, pitch: v.pitch + seat.pitch }; };
+function newSeat(i) { seatI = i === undefined ? (seatI + 1) % SEATS.length : i; seat = SEATS[seatI]; cam(null, 0.55); }
 function cam(to, rate = 1.1) { Object.assign(goal, homeView(), to || {}); camRate = rate; }
 function bars(on) { $('bars').classList.toggle('on', on); }
 
@@ -512,7 +525,7 @@ async function newGame() {
   caption(G.world.def.name, 'here the orbs are ' + G.world.def.note);
   cam({ dolly: 1.2, yaw: 0.3, pitch: -0.1, fov: 40 }, 1);
   await wait(0.7, true);
-  cam(null, 1.1);
+  seat = SEATS[(seatI = 0)]; cam(null, 1.1);
   await tween(1.7, (k) => { G.swirl.k = 1 - ease(k); }, true);
   G.swirl.k = 0;
   eachOrb((b) => { b.vy = -2 - Math.random() * 2; });
@@ -530,7 +543,7 @@ async function fire() {
   const side = tx < CX ? 1 : -1;
   // Ordinary shots leave the camera alone. A big one gets a slow lean towards
   // the impact and a little slow motion, nothing more.
-  if (big) { G.timeScale = 0.6; cam({ dolly: 0.92, tx: lerp(CX, tx, 0.22), ty: lerp(CY + viewShift, ty, 0.18), yaw: homeView().yaw + side * 0.1 }, 1.3); }
+  if (big) { G.timeScale = 0.6; cam({ dolly: homeView().dolly * 0.92, tx: lerp(CX, tx, 0.22), ty: lerp(CY + viewShift, ty, 0.18), yaw: homeView().yaw + side * 0.1 }, 1.3); }
   G.cur = null; orb.dry = -8;
   sound.shoot();
   await new Promise((res) => { G.shot = { orb, path: sim.path, seg: 0, d: 0, res, trail: 0 }; });
@@ -588,8 +601,8 @@ async function fire() {
   // the orb in the nest keeps its colour even if that colour is gone (as in the original)
   if (G.next && !left.includes(G.next.color)) G.next.color = pickColor();
   loadNext(false);
-  if (turned) { await changeWorld(); cam(null, 0.8); }
-  else if (G.shots % 7 === 0) newSeat();
+  if (turned) { await changeWorld(); newSeat(0); }
+  else if (G.shots % SEAT_SHOTS === 0) newSeat();
   G.state = 'play';
 }
 
@@ -906,7 +919,7 @@ if (location.search.includes('debug')) {
   window.__dbg = {
     fire(a) { aim.dx = Math.cos(a); aim.dy = Math.sin(a); aim.sim = simulate(aim.dx, aim.dy); return fire(); },
     async turn() { G.state = 'busy'; await changeWorld(); cam(null, 2); G.state = 'play'; },
-    analyze, simulate, cam, rig, goal, finish, descend,
+    analyze, simulate, cam, rig, goal, finish, descend, newSeat,
     jump(i) { G.world.stage.dispose(); const w = makeWorld(i); while (!w.done) stepWorld(w, 50); w.stage.group.visible = true; G.world = w; mixSky(w.def, w.def, 0); cam(null, 5); G.pending = null; },
   };
 }

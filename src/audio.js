@@ -71,6 +71,18 @@ export class Sound {
     o.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 0.32);
   }
 
+  // a small mew: a saw wave through a band that opens and closes like a mouth
+  mew(vol = 0.11) {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), f = c.createBiquadFilter(), b = 640 + Math.random() * 140;
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(b, t); o.frequency.linearRampToValueAtTime(b * 1.5, t + 0.09); o.frequency.exponentialRampToValueAtTime(b * 0.85, t + 0.34);
+    f.type = 'bandpass'; f.Q.value = 3;
+    f.frequency.setValueAtTime(1300, t); f.frequency.linearRampToValueAtTime(2500, t + 0.12); f.frequency.linearRampToValueAtTime(1100, t + 0.34);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.04); g.gain.exponentialRampToValueAtTime(0.0008, t + 0.38);
+    o.connect(f); f.connect(g); g.connect(this.bus); o.start(t); o.stop(t + 0.4);
+  }
+  pat() { this.noise(0.05, 700, 300, 0.04, 2); }
   shoot() { this.noise(0.22, 500, 2400, 0.1, 1.5); }
   bounce() { this.note(2, 0.12, { len: 0.25, oct: 0.5 }); }
   land() { this.thump(0.16); this.noise(0.08, 900, 300, 0.06, 2); }

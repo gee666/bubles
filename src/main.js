@@ -1,9 +1,10 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=08c50eae';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=08c50eae';
-import { makeYarn } from './yarn.js?v=08c50eae';
-import { WORLDS } from './worlds.js?v=08c50eae';
-import { Sound } from './audio.js?v=08c50eae';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=d04f9e26';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=d04f9e26';
+import { makeYarn } from './yarn.js?v=d04f9e26';
+import { makeKitten } from './kitten.js?v=d04f9e26';
+import { WORLDS } from './worlds.js?v=d04f9e26';
+import { Sound } from './audio.js?v=d04f9e26';
 
 THREE.ColorManagement.enabled = false;
 
@@ -402,12 +403,28 @@ const G = {
   state: 'title', rows: [], topShift: 0, score: 0, best: +(localStorage.getItem('bubles.best') || 0),
   misses: 5, missCap: 5, cur: null, next: null, shot: null, popping: [], fallers: [], gone: new Set(),
   world: null, pending: null, swirl: { k: 1, type: 0, t: 0 }, timeScale: 1, shots: 0,
+  kit: { pts: 0, used: 0, told: false },
 };
 
-// ----------------------------------------------------------------- yarn
-// The thread that comes off an unravelling orb falls to here.
-const YARN_Y = GROUND + 0.5;
-const yarn = makeYarn({ scene, camera, palette: palRGB, groundY: YARN_Y, minX: 0.2, maxX: W - 0.2, uGrey: orbU.uGrey });
+// ------------------------------------------------------- yarn and kitten
+const KIT_Y = GROUND + 0.5;
+const yarn = makeYarn({ scene, camera, palette: palRGB, groundY: KIT_Y, minX: 0.2, maxX: W - 0.2, uGrey: orbU.uGrey });
+const kit = makeKitten({ scene, GEO, uTime: U.uTime, groundY: KIT_Y, homeX: Math.max(1.3, LAUNCH.x - 5), minX: 0, maxX: W, keepOff: [LAUNCH.x - 3.6, LAUNCH.x + 1.9], yarn, sound });
+frameTinted.push(kit.sheet);
+// Points buy the kitten a jump. The first comes early so the player meets it,
+// each one after costs 50 more, up to 450.
+const kitCost = () => Math.min(450, 200 + 50 * G.kit.used);
+function kitMeter() {
+  const cost = kitCost(), was = kit.ready;
+  G.kit.pts = Math.min(G.kit.pts, cost * 2);
+  kit.ready = G.kit.pts >= cost;
+  $('kitArc').style.strokeDashoffset = 100 * (1 - clamp(G.kit.pts / cost, 0, 1));
+  $('kit').classList.toggle('ready', kit.ready);
+  if (kit.ready && !was) {
+    sound.mew();
+    if (!G.kit.told) { G.kit.told = true; caption('The kitten wants to play', 'click it, then click where it should jump', 4600); }
+  }
+}
 
 const shiftOf = (r) => (G.topShift + r) & 1;
 const cellX = (r, c) => R + c + (shiftOf(r) ? 0.5 : 0);
@@ -548,8 +565,26 @@ function updateAim() {
   aim.sim = G.state === 'play' ? simulate(aim.dx, aim.dy) : null;
 }
 canvas.addEventListener('pointermove', setPointer);
-canvas.addEventListener('pointerdown', (e) => { setPointer(e); sound.start(); if (e.pointerType === 'mouse') { updateAim(); fire(); } });
-canvas.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') { setPointer(e); updateAim(); fire(); } });
+// A click is a shot, unless it lands on the kitten or the kitten is waiting to be told where to jump.
+function onKitten() {
+  const px = (pointer.x * 0.5 + 0.5) * innerWidth, py = (pointer.y * 0.5 + 0.5) * innerHeight;
+  const [cx, cy] = kit.centre(), [u, v] = toScreen(cx, cy, 0.3), [u1, v1] = toScreen(cx + 1, cy, 0.3), [ub, vb] = toScreen(kit.x, kit.y + 1.75, 0.3);
+  const unit = Math.hypot((u1 - u) * innerWidth, (v1 - v) * innerHeight);
+  return Math.hypot(px - u * innerWidth, py - v * innerHeight) < unit * 1.05 || Math.hypot(px - ub * innerWidth, py - vb * innerHeight) < 28;
+}
+function click() {
+  if (G.state !== 'play') return;
+  const on = onKitten();
+  if (kit.armed) {
+    if (on) kit.armed = false;
+    else if (hitP.y > kit.y + 1.5) pounce(hitP.x, hitP.y);
+    return;
+  }
+  if (!on) return fire();
+  if (kit.ready) { kit.armed = true; sound.mew(); } else { kit.nudge(); sound.mew(0.05); }
+}
+canvas.addEventListener('pointerdown', (e) => { setPointer(e); sound.start(); if (e.pointerType === 'mouse') { updateAim(); click(); } });
+canvas.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') { setPointer(e); updateAim(); click(); } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('orientationchange', () => setTimeout(resize, 200));
 addEventListener('keydown', (e) => { if (e.key === 'm') toggleSound(); });
@@ -557,6 +592,7 @@ addEventListener('keydown', (e) => { if (e.key === 'm') toggleSound(); });
 // ------------------------------------------------------------------ hud
 function setScore(add, x, y, z) {
   G.score += add; $('score').textContent = G.score;
+  G.kit.pts += add; kitMeter();
   if (G.score > G.best) { G.best = G.score; localStorage.setItem('bubles.best', G.best); }
   $('best').textContent = 'best ' + G.best;
   if (add && x !== undefined) {
@@ -591,7 +627,7 @@ async function newGame() {
   G.state = 'busy';
   G.rows = []; G.topShift = 0; G.popping = []; G.fallers = []; G.shot = null; G.cur = G.next = null;
   G.score = 0; G.misses = G.missCap = 5; G.gone = new Set(); G.shots = 0;
-  yarn.clear();
+  G.kit.pts = G.kit.used = 0; kit.armed = false; yarn.clear();
   setScore(0); orbU.uGrey.value = 0;
   for (let r = 0; r < START_ROWS; r++) G.rows.push(Array.from({ length: COLS }, () => newOrb((Math.random() * 6) | 0)));
   G.swirl.k = 1; G.swirl.type = G.world.def.form;
@@ -658,7 +694,7 @@ async function fire() {
       G.missCap = G.missCap > 1 ? G.missCap - 1 : 5; G.misses = G.missCap;
     }
   }
-  await endTurn();
+  await endTurn(true);
 }
 
 // Orbs that have lost their hold drop off the board, 20 points each.
@@ -672,8 +708,9 @@ function letFall(drops, tx) {
   setScore(drops.length * 20, sx / drops.length, sy / drops.length - 1);
 }
 
-// What every shot ends with: has the game been won or lost, has a colour gone.
-async function endTurn() {
+// What every move ends with: has the game been won or lost, has a colour gone.
+// shot is true after a shot from the nest, false after the kitten's jump.
+async function endTurn(shot) {
   G.timeScale = 1;
   const left = present();
   if (!left.length) return finish(true);
@@ -682,10 +719,112 @@ async function endTurn() {
   for (let k = 0; k < 6; k++) if (!left.includes(k) && !G.gone.has(k)) { G.gone.add(k); turned = true; }
   // the orb in the nest keeps its colour even if that colour is gone (as in the original)
   if (G.next && !left.includes(G.next.color)) G.next.color = pickColor();
-  loadNext(false);
+  if (shot) loadNext(false);
   if (turned) { await changeWorld(); newSeat(0); }
-  else if (G.shots % SEAT_SHOTS === 0) newSeat();
+  else if (shot && G.shots % SEAT_SHOTS === 0) newSeat();
   G.state = 'play';
+}
+
+// ------------------------------------------------------ the kitten's jump
+// Where a jump aimed at (tx, ty) ends up: the first orb in the way, or failing
+// that the orb nearest to where the kitten would hit the frame.
+function kitPath(tx, ty, dev = 0) {
+  const sx = kit.x, sy = kit.y + 0.6;
+  const a = clamp(Math.atan2(Math.max(ty - sy, 0.01), tx - sx) + dev, 0.3, Math.PI - 0.3), dx = Math.cos(a), dy = Math.sin(a);
+  let x = sx, y = sy, hit = null;
+  for (let i = 0; i < 900 && !hit; i++) {
+    x += dx * 0.05; y += dy * 0.05;
+    if (x < R || x > W - R || y > -R) break;
+    const r0 = Math.round((-y - R) / RH);
+    for (let r = Math.max(0, r0 - 1); r <= r0 + 1 && !hit; r++) for (let c = 0; c < COLS; c++) {
+      if (get(r, c) && Math.hypot(cellX(r, c) - x, cellY(r) - y) < 0.56) { hit = [r, c]; break; }
+    }
+  }
+  if (!hit) { let bd = 1e9; eachOrb((b, r, c) => { const d = Math.hypot(cellX(r, c) - x, cellY(r) - y); if (d < bd) { bd = d; hit = [r, c]; } }); }
+  return { hit, sx, sy };
+}
+
+// every orb no longer joined to the ceiling
+function loose() {
+  const key = (r, c) => r * 32 + c, held = new Set(), q = [];
+  for (let c = 0; c < COLS; c++) if (get(0, c)) { held.add(key(0, c)); q.push([0, c]); }
+  for (let i = 0; i < q.length; i++) for (const [r, c] of neighbors(q[i][0], q[i][1])) {
+    if (get(r, c) && !held.has(key(r, c))) { held.add(key(r, c)); q.push([r, c]); }
+  }
+  const out = [];
+  eachOrb((b, r, c) => { if (!held.has(key(r, c))) out.push([r, c]); });
+  return out;
+}
+
+async function pounce(tx, ty) {
+  const path = kitPath(tx, ty, (Math.random() - 0.5) * 0.22);
+  if (!path.hit) return;
+  G.state = 'busy'; idle = 0;
+  G.kit.pts -= kitCost(); G.kit.used++; kit.armed = false; kitMeter();
+  // It gets the orb it lands on and a clump around it, 4 to 9 in all. Each next
+  // one is close to the last, so it scrambles across them.
+  const want = 4 + ((Math.random() * 6) | 0), key = (r, c) => r * 32 + c;
+  const got = [path.hit], seen = new Set([key(path.hit[0], path.hit[1])]), edge = [];
+  const grow = ([r, c]) => { for (const [a, b] of neighbors(r, c)) if (get(a, b) && !seen.has(key(a, b))) { seen.add(key(a, b)); edge.push([a, b]); } };
+  grow(path.hit);
+  while (got.length < want && edge.length) {
+    const [lr, lc] = got[got.length - 1];
+    let bi = 0, bd = 1e9;
+    edge.forEach(([r, c], i) => { const d = Math.hypot(cellX(r, c) - cellX(lr, lc), cellY(r) - cellY(lr)) + Math.random() * 1.3; if (d < bd) { bd = d; bi = i; } });
+    const cell = edge.splice(bi, 1)[0]; got.push(cell); grow(cell);
+  }
+
+  // wind up
+  const hx = cellX(path.hit[0], path.hit[1]), hy = cellY(path.hit[0]);
+  kit.take(); kit.dir = hx >= kit.x ? 1 : -1; kit.play([['crouch', 0.24, 'io']]); kit.wig = 1;
+  sound.mew();
+  cam({ dolly: homeView().dolly * 0.93, tx: lerp(CX, hx, 0.25), ty: lerp(CY + viewShift, hy, 0.2) }, 1.3);
+  await wait(0.6, true);
+
+  // the leap, along a shallow curve, nose first
+  const x0 = kit.x, y0 = kit.y + 0.5, x1 = hx, y1 = hy - 0.45, mx = lerp(x0, x1, 0.3), my = lerp(y0, y1, 0.8);
+  kit.wig = 0; kit.play([['launch', 0.06, 'out'], ['fly', 0.12, 'io']]); kit.air = true; kit.y = y0; kit.squash = 1.2;
+  sound.shoot();
+  await tween(clamp(Math.hypot(x1 - x0, y1 - y0) / 24, 0.3, 0.6), (k) => {
+    const e = k * (1.5 - 0.5 * k), u = 1 - e;
+    const bx = u * u * x0 + 2 * u * e * mx + e * e * x1, by = u * u * y0 + 2 * u * e * my + e * e * y1;
+    if (Math.hypot(bx - kit.x, by - kit.y) > 1e-4) { const an = Math.atan2(by - kit.y, bx - kit.x); kit.rot = kit.dir > 0 ? an : an - Math.PI; }
+    kit.x = bx; kit.y = by;
+  });
+
+  // the scramble: it hauls itself from orb to orb and every one it grabs comes apart
+  G.timeScale = 0.75;
+  let sx = 0, sy = 0, last = 0;
+  for (let i = 0; i < got.length; i++) {
+    const [r, c] = got[i], ox = cellX(r, c), oy = cellY(r), fx = kit.x, fy = kit.y, r0 = kit.rot, side = i % 2 ? 1 : -1;
+    // one paw up, then the other
+    kit.play([[i % 2 ? 'grabA' : 'grabB', 0.12, 'out']]);
+    if (i) {
+      if (Math.abs(ox - fx) > 0.2) kit.dir = ox > fx ? 1 : -1;
+      await tween(0.17, (k) => { kit.x = lerp(fx, ox, ease(k)); kit.y = lerp(fy, oy - 0.3, ease(k)) + Math.sin(k * Math.PI) * 0.2; kit.rot = r0 * (1 - k) + Math.sin(k * Math.PI) * 0.35 * side; });
+    }
+    const b = G.rows[r][c]; G.rows[r][c] = null;
+    b.x = ox + b.ox; b.y = oy + b.oy; last = b.color;
+    G.popping.push({ orb: b, t: 0, i, col: b.color });
+    kit.squash = 0.86;
+    for (const [a, d] of neighbors(r, c)) { const nb = get(a, d); if (nb) { nb.vx += (cellX(a, d) - ox) * 4.5; nb.vy += (cellY(a) - oy) * 4.5; } }
+    sx += ox; sy += oy;
+  }
+  setScore(got.length * 10, sx / got.length, sy / got.length);
+  await wait(0.2);
+  const drops = loose();
+  if (drops.length) letFall(drops, kit.x);
+
+  // and down again, with one flip on the way, to land on its feet
+  kit.play([['fall', 0.22, 'io']]);
+  const fx = kit.x, fy = kit.y, r0 = kit.rot, lx = clamp(fx, 1, W - 1), gy = KIT_Y + 0.5, up = 5, grav = 30;
+  const T = (up + Math.sqrt(up * up + 2 * grav * Math.max(0, fy - gy))) / grav, r1 = Math.round(r0 / TAU) * TAU - kit.dir * TAU;
+  await tween(T, (k) => { const s = k * T; kit.x = lerp(fx, lx, k); kit.y = fy + up * s - 0.5 * grav * s * s; kit.rot = lerp(r0, r1, ease(Math.min(1, k * 1.25))); });
+  kit.release(); kit.play([['land', 0.07, 'out'], ['stand', 0.3, 'io'], ['sit', 0.45, 'back']]); kit.squash = 0.72;
+  sound.land(); splat(kit.x, KIT_Y + 0.1, 0.3, last, 5, 3, 0.25);
+  trimRows(); G.timeScale = 1; cam(null, 0.7);
+  await wait(drops.length ? 0.5 : 0.3, true);
+  await endTurn(false);
 }
 
 async function descend(n) {
@@ -862,6 +1001,7 @@ function update(dt, rdt, t) {
     if (p.t >= UNRAVEL) G.popping.splice(i, 1);
   }
   yarn.update(dt, t);
+  kit.update(dt, t, { look: G.shot ? [G.shot.orb.x, G.shot.orb.y] : pointer.has ? [hitP.x, hitP.y] : null, shot: !!G.shot });
   for (let i = G.fallers.length - 1; i >= 0; i--) {
     const f = G.fallers[i], o = f.orb; f.t += dt;
     if (f.t < 0) continue;
@@ -920,9 +1060,20 @@ function draw(t, rdt) {
   iA.needsUpdate = iB.needsUpdate = iC.needsUpdate = iD.needsUpdate = true;
 
   // aim guide: dots marching along the real path
-  const sim = G.state === 'play' ? aim.sim : null;
+  const sim = G.state === 'play' && !kit.armed ? aim.sim : null;
   let di = 0;
-  if (sim && G.cur) {
+  if (kit.armed && G.state === 'play') {
+    // the kitten's line: from its nose to the orb it would land on
+    const p = kitPath(hitP.x, Math.max(hitP.y, kit.y + 1.5));
+    if (p.hit) {
+      const ex = cellX(p.hit[0], p.hit[1]), ey = cellY(p.hit[0]), l = Math.hypot(ex - p.sx, ey - p.sy);
+      for (let d = 0.5 + ((t * 2.2) % 0.7); d < l && di < dots.length; d += 0.7) {
+        const m = dots[di++];
+        m.position.set(lerp(p.sx, ex, d / l), lerp(p.sy, ey, d / l), 0.32); m.quaternion.copy(camera.quaternion);
+        m.scale.setScalar(0.55); m.material.opacity = 0.9; m.material.color.setRGB(1, 0.86, 0.6);
+      }
+    }
+  } else if (sim && G.cur) {
     const k = PALETTE[G.cur.color];
     let dist = 1.0 + ((t * 1.6) % 0.8), acc = 0, total = 0;
     for (let sgi = 0; sgi < sim.path.length - 1 && di < dots.length; sgi++) {
@@ -950,6 +1101,13 @@ function draw(t, rdt) {
     m.material.opacity = d.a * (0.7 + 0.3 * Math.sin(t * 3.1 + d.ph));
   });
   yarn.build();
+  {
+    const el = $('kit'), [u, v] = toScreen(kit.x, kit.y + 1.75, 0.3);
+    el.style.transform = `translate(${u * innerWidth}px,${(1 - v) * innerHeight}px)`;
+    el.classList.toggle('on', !kit.air && !kit.script && (G.state === 'play' || G.state === 'busy'));
+    el.classList.toggle('armed', kit.armed);
+    $('kitTip').textContent = kit.armed ? 'where to?' : 'click me';
+  }
   for (const m of clumps) { m.quaternion.copy(camera.quaternion); if (m.userData.rot) m.rotateZ(m.userData.rot); }
   renderer.render(scene, camera);
 }
@@ -1014,7 +1172,7 @@ if (location.search.includes('debug')) {
   window.__dbg = {
     fire(a) { aim.dx = Math.cos(a); aim.dy = Math.sin(a); aim.sim = simulate(aim.dx, aim.dy); return fire(); },
     async turn() { G.state = 'busy'; await changeWorld(); cam(null, 2); G.state = 'play'; },
-    analyze, simulate, cam, rig, goal, finish, descend, newSeat, yarn,
+    analyze, simulate, cam, rig, goal, finish, descend, newSeat, kit, yarn, pounce, kitMeter,
     jump(i) { G.world.stage.dispose(); const w = makeWorld(i); while (!w.done) stepWorld(w, 50); w.stage.group.visible = true; G.world = w; mixSky(w.def, w.def, 0); cam(null, 5); G.pending = null; },
   };
 }

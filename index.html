@@ -47,6 +47,20 @@
   .panel p.dim { opacity: .72; }
   .panel button { margin-top: 26px; font: inherit; font-size: 32px; font-weight: 700; color: #1a1620; background: #eadfc6; border: 0; padding: 6px 38px 9px; border-radius: 46% 54% 52% 48% / 60% 55% 45% 40%; cursor: pointer; box-shadow: 0 4px 22px rgba(0,0,0,.5); transition: transform .2s; }
   .panel button:hover { transform: scale(1.06) rotate(-1.5deg); }
+  /* the kitten's meter, pinned above its head */
+  #kit { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .4s; }
+  #kit.on { opacity: .92; }
+  #kit svg { position: absolute; left: -19px; top: -19px; width: 38px; height: 38px; overflow: visible; filter: drop-shadow(0 1px 4px rgba(0,0,0,.7)); }
+  #kit .bg { fill: rgba(20,18,26,.5); stroke: rgba(234,223,198,.25); stroke-width: 3; }
+  #kitArc { fill: none; stroke: #eadfc6; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: 20px 20px; transition: stroke-dashoffset .6s; }
+  #kit .paw { fill: #eadfc6; opacity: .5; transition: opacity .3s; }
+  #kit.ready svg { animation: kitpulse .9s ease-in-out infinite; }
+  #kit.ready .paw { opacity: 1; fill: #f0c27a; }
+  #kit.ready #kitArc { stroke: #f0c27a; }
+  #kit.armed svg { animation-duration: .45s; }
+  @keyframes kitpulse { 50% { transform: scale(1.22) rotate(-6deg); } }
+  #kitTip { position: absolute; left: 0; top: -54px; transform: translateX(-50%); white-space: nowrap; font-size: 25px; font-weight: 700; opacity: 0; transition: opacity .3s; text-shadow: 0 1px 6px rgba(0,0,0,.85); }
+  #kit.ready #kitTip { opacity: 1; }
   .float { position: fixed; pointer-events: none; font-size: 34px; font-weight: 700; transform: translate(-50%,-50%); animation: up 1.2s ease-out forwards; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
   @keyframes up { 0% { opacity: 0; margin-top: 10px; } 15% { opacity: 1; } 100% { opacity: 0; margin-top: -70px; } }
   @media (max-width: 560px) {
@@ -73,6 +87,8 @@
   </div>
 </div>
 
+<div id="kit"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="15.9"/><circle id="kitArc" cx="20" cy="20" r="15.9" pathLength="100"/><g class="paw"><ellipse cx="20" cy="24.5" rx="6" ry="5"/><circle cx="12.6" cy="18" r="2.6"/><circle cx="17.3" cy="13.6" r="2.7"/><circle cx="22.7" cy="13.6" r="2.7"/><circle cx="27.4" cy="18" r="2.6"/></g></svg><span id="kitTip">click me</span></div>
+
 <div id="caption"><b></b><span></span></div>
 
 <div id="title" class="panel low on">
@@ -89,6 +105,6 @@
   <button id="replay">Play again</button>
 </div>
 
-<script type="module" src="src/main.js?v=08c50eae"></script>
+<script type="module" src="src/main.js?v=d04f9e26"></script>
 </body>
 </html>

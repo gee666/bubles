@@ -1,9 +1,9 @@
 // The thread that comes off an unravelling orb. One long thread per orb: it is
 // paid out from the stitch being pulled, falls past the board, and lies on the
-// ground in loops until it fades.
+// ground in loops until it fades. The kitten bats at it.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { KNIT } from './shaders.js?v=08c50eae';
+import { KNIT } from './shaders.js?v=d04f9e26';
 
 const MAXT = 44, NP = 46, HALF = 0.05;
 const LINGER = 7, FADE = 1.6;
@@ -62,7 +62,7 @@ export function makeYarn({ scene, camera, palette, groundY, minX, maxX, uGrey })
     const o = pop.orb, c = palette[o.color], ph = Math.random() * 6.28;
     const lay = (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.9);
     const landX = clamp(o.x + (Math.random() - 0.5) * 0.9, minX + 0.9, maxX - 0.9);
-    Object.assign(th, { on: true, pop, n: 0, age: 0, rest: 0, down: false, alpha: 1, r: c.x, g: c.y, b: c.z, z: 0.1 + Math.random() * 0.12, ph, landX, x0: o.x });
+    Object.assign(th, { on: true, pop, n: 0, age: 0, rest: 0, down: false, played: false, alpha: 1, r: c.x, g: c.y, b: c.z, z: 0.1 + Math.random() * 0.12, ph, landX, x0: o.x });
     for (let i = 0; i < NP; i++) {
       th.tx[i] = landX + Math.sin(i * 0.38 + ph) * 0.4 + (i / NP - 0.5) * lay;
       th.gy[i] = groundY + 0.05 + 0.3 * (0.5 + 0.5 * Math.cos(i * 0.76 + ph * 2));
@@ -110,6 +110,26 @@ export function makeYarn({ scene, camera, palette, groundY, minX, maxX, uGrey })
     }
   }
 
+  // knock the thread about near (x, y). Points that were lying down take off again
+  // and come to rest a little further along.
+  function kick(x, y, r, ix, iy) {
+    let hit = 0;
+    for (const th of threads) {
+      if (!th.on) continue;
+      const n = th.pop ? th.n - 1 : th.n, before = hit;
+      for (let i = 0; i < n; i++) {
+        const dx = th.px[i] - x, dy = th.py[i] - y, d2 = dx * dx + dy * dy;
+        if (d2 > r * r) continue;
+        const w = 1 - Math.sqrt(d2) / r, j = 1;
+        th.vx[i] += ix * w * j; th.vy[i] = Math.max(th.vy[i], 0) + iy * w * j; th.st[i] = 0;
+        th.tx[i] = clamp(th.tx[i] + ix * w * 0.22, minX + 0.3, maxX - 0.3);
+        hit++;
+      }
+      if (hit > before) th.rest = Math.min(th.rest, LINGER - 2.5);
+    }
+    return hit;
+  }
+
   const dir = new THREE.Vector3();
   function build() {
     camera.getWorldDirection(dir);
@@ -145,7 +165,27 @@ export function makeYarn({ scene, camera, palette, groundY, minX, maxX, uGrey })
     aPos.needsUpdate = aCol.needsUpdate = aUv.needsUpdate = true;
   }
 
+  // what the kitten might go for: the nearest thread it has not played with yet
+  function prey(x) {
+    let best = null, bd = 1e9;
+    for (const th of threads) {
+      if (!th.on || th.played || th.alpha < 0.7 || (th.down && th.rest > LINGER - 2)) continue;
+      const d = Math.abs(th.landX - x);
+      if (d < bd) { bd = d; best = th; }
+    }
+    return best;
+  }
+  // the lowest bit of thread still in the air, for the kitten to stare at
+  function falling(out) {
+    let low = 1e9;
+    for (const th of threads) {
+      if (!th.on || th.down) continue;
+      const n = th.pop ? th.n - 1 : th.n;
+      for (let i = 0; i < n; i++) if (!th.st[i] && th.py[i] < low) { low = th.py[i]; out[0] = th.px[i]; out[1] = th.py[i]; }
+    }
+    return low < 1e9;
+  }
   function clear() { for (const th of threads) th.on = false; }
 
-  return { spawn, update, build, clear, threads };
+  return { spawn, update, kick, build, prey, falling, clear, threads };
 }

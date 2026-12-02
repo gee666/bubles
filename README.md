@@ -14,6 +14,7 @@ What is different is how you watch it.
 - When a colour is cleared the world changes. The orbs lift off into a flock, the camera flies once around them, the old scenery falls flat and the next one stands up. The orbs come back as something else: fruit, water drops, paper lanterns, spores, small moons.
 - A shot turns into a blob of wet paint while it flies and dries when it lands.
 - The orbs are knitted. A matched orb unravels from the top, one row at a time, into one long thread that falls to the grass.
+- A kitten lives on the grass and plays with the fallen thread. Points fill the ring over its head: 200 for the first jump, 50 more for each one after, up to 450. When the ring is full, click the kitten and then click where it should jump. It lands on the first orb in that direction and unravels 4 to 9 orbs around it.
 
 ## Run it locally
 
@@ -32,5 +33,6 @@ Add `?debug` to the URL for a few console helpers on `window.__dbg`.
 - `src/worlds.js` describes the five worlds and paints their scenery.
 - `src/paint.js` is the brush kit.
 - `src/yarn.js` is the thread that comes off an unravelling orb.
+- `src/kitten.js` is the kitten: a small skeleton posed from keyed actions, redrawn every frame and finished by a watercolour shader.
 - `src/audio.js` synthesises all sound with Web Audio.
 - `vendor/three.module.min.js` is three.js r160.

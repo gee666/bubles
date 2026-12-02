@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=0532dc09';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=0532dc09';
-import { WORLDS } from './worlds.js?v=0532dc09';
-import { Sound } from './audio.js?v=0532dc09';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=2f3ecb81';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=2f3ecb81';
+import { WORLDS } from './worlds.js?v=2f3ecb81';
+import { Sound } from './audio.js?v=2f3ecb81';
 
 THREE.ColorManagement.enabled = false;
 
@@ -267,8 +267,11 @@ const orbGeo = new THREE.InstancedBufferGeometry();
 const iA = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 4), 4);
 const iB = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 4), 4);
 const iC = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 4), 4);
-for (const a of [iA, iB, iC]) a.setUsage(THREE.DynamicDrawUsage);
-orbGeo.setAttribute('iA', iA); orbGeo.setAttribute('iB', iB); orbGeo.setAttribute('iC', iC);
+const iD = new THREE.InstancedBufferAttribute(new Float32Array(MAXI), 1);
+for (const a of [iA, iB, iC, iD]) a.setUsage(THREE.DynamicDrawUsage);
+orbGeo.setAttribute('iA', iA); orbGeo.setAttribute('iB', iB); orbGeo.setAttribute('iC', iC); orbGeo.setAttribute('iD', iD);
+// How long an orb takes to come apart: TU + TF in the orb shader, plus a breath.
+const UNRAVEL = 1.6;
 const palRGB = PALETTE.map((k) => { const c = new THREE.Color().setHSL(k.h / 360, k.s / 100, k.l / 100); return new THREE.Vector3(c.r, c.g, c.b); });
 const orbU = {
   uPal: { value: palRGB }, uTime: U.uTime, uGrey: { value: 0 },
@@ -285,7 +288,8 @@ orbMesh.frustumCulled = false; orbMesh.renderOrder = 300;
 scene.add(orbMesh);
 
 function newOrb(color) {
-  return { color, seed: Math.random() * 10, rot: (Math.random() - 0.5) * 0.5, wet: 0, dry: 0, scale: 1, alpha: 1, x: 0, y: 0, z: 0, ox: 0, oy: 0, vx: 0, vy: 0, sx: 1, sy: 0, st: 0 };
+  // rot stays 0 while an orb hangs so the knitted rows run level
+  return { color, seed: Math.random() * 10, rot: 0, un: 0, wet: 0, dry: 0, scale: 1, alpha: 1, x: 0, y: 0, z: 0, ox: 0, oy: 0, vx: 0, vy: 0, sx: 1, sy: 0, st: 0 };
 }
 
 // ---------------------------------------------------------- board frame
@@ -779,6 +783,7 @@ function put(o, x, y, z, scale) {
   iA.array[i] = x; iA.array[i + 1] = y; iA.array[i + 2] = z; iA.array[i + 3] = scale;
   iB.array[i] = o.color; iB.array[i + 1] = o.seed; iB.array[i + 2] = o.rot; iB.array[i + 3] = clamp(o.wet, 0, 1);
   iC.array[i] = o.sx; iC.array[i + 1] = o.sy; iC.array[i + 2] = o.st; iC.array[i + 3] = o.alpha;
+  iD.array[i / 4] = o.un;
 }
 
 function update(dt, rdt, t) {
@@ -833,11 +838,13 @@ function update(dt, rdt, t) {
     const p = G.popping[i], o = p.orb, was = p.t; p.t += dt;
     if (p.t < 0) continue;
     if (was < 0) {
-      sound.pop(p.i, p.col); splat(o.x, o.y, 0, o.color, 7, 6, 0.42); stain(o.x, o.y, 0, 0.15 + Math.random() * 0.1);
+      sound.pop(p.i, p.col); splat(o.x, o.y + 0.3, 0, o.color, 3, 1.6, 0.13, 5); stain(o.x, o.y, 0, 0.15 + Math.random() * 0.1);
+      o.ox = o.oy = 0; o.wet = 0; o.st = 0; o.rot = 0;
     }
-    const k = p.t / 0.17;
-    o.scale = 1 + 0.45 * easeOut(k); o.wet = Math.min(1, k * 1.6); o.alpha = 1 - k * k;
-    if (k >= 1) G.popping.splice(i, 1);
+    // The orb unravels in the shader. Here it only shivers as the yarn is tugged.
+    o.un = Math.max(1e-4, p.t);
+    o.scale = 1 + 0.07 * Math.sin(p.t * 46) * Math.exp(-p.t * 5);
+    if (p.t >= UNRAVEL) G.popping.splice(i, 1);
   }
   for (let i = G.fallers.length - 1; i >= 0; i--) {
     const f = G.fallers[i], o = f.orb; f.t += dt;
@@ -902,7 +909,7 @@ function draw(t, rdt) {
   if (G.cur) put(G.cur, G.cur.x, G.cur.y, 0.1, G.cur.scale * (1 + 0.03 * Math.sin(t * 4)));
   if (G.shot) put(G.shot.orb, G.shot.orb.x, G.shot.orb.y, 0, G.shot.orb.scale);
   orbGeo.instanceCount = instN;
-  iA.needsUpdate = iB.needsUpdate = iC.needsUpdate = true;
+  iA.needsUpdate = iB.needsUpdate = iC.needsUpdate = iD.needsUpdate = true;
 
   // aim guide: dots marching along the real path
   const sim = G.state === 'play' ? aim.sim : null;

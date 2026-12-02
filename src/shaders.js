@@ -135,10 +135,13 @@ export const ORB_VS = /* glsl */ `
 attribute vec4 iA; // xyz, scale
 attribute vec4 iB; // colour index, seed, rotation, wetness
 attribute vec4 iC; // stretch dir xy, stretch amount, alpha
-varying vec2 vP; varying vec4 vB; varying float vAlpha;
+attribute float iD; // seconds since the orb began to unravel, 0 = whole
+varying vec2 vP; varying vec4 vB; varying float vAlpha,vUn;
 void main(){
   vec2 q=position.xy;
-  vP=q*1.45; vB=iB; vAlpha=iC.w;
+  // an unravelling orb needs room underneath for its yarn to fall into
+  if(iD>0.&&q.y<0.) q.y-=7.;
+  vP=q*1.45; vB=iB; vAlpha=iC.w; vUn=iD;
   vec2 d=iC.xy; float s=iC.z;
   vec2 along=d*dot(q,d), perp=q-along;
   vec2 qq=along*(1.+s)+perp*(1.-s*.35);
@@ -150,10 +153,31 @@ void main(){
 
 export const ORB_FS = /* glsl */ `
 precision highp float;
-varying vec2 vP; varying vec4 vB; varying float vAlpha;
+varying vec2 vP; varying vec4 vB; varying float vAlpha,vUn;
 uniform vec3 uPal[6];
 uniform float uTime,uGloss,uGlow,uFuzz,uRibs,uCrater,uClear,uStem,uGrey;
 ${NOISE}
+// Every orb is knitted: NR rows of stitches from pole to pole. It comes apart
+// the way knitting does, one row at a time from the top, each row pulled out
+// in the opposite direction to the one before. TU is how long that takes and
+// TF how long a freed piece of yarn lasts while it falls.
+const float NR=10., NC=10., RB=.94, TU=.7, TF=.85, PI=3.14159265;
+float rowY(float j){ return -RB*cos((j+.5)/NR*PI); }
+// when the stitch at x in row j is pulled loose, in seconds
+float relT(float j,float x){
+  float y=rowY(j), m=NR-1.-j;
+  float f=clamp(x/sqrt(max(1e-3,RB*RB-y*y))*.5+.5,0.,1.);
+  if(mod(m,2.)>.5) f=1.-f;
+  return (m+f)*TU/NR;
+}
+// height of row j's yarn at x once it is loose: it keeps its kinks and drops
+float yarnY(float j,float x,float T,float seed,out float tau){
+  tau=T-relT(j,x);
+  float tt=max(tau,0.);
+  float fall=(4.*tt+7.*tt*tt)*(.45+1.1*noise(vec2(x*1.7+j*3.7,seed*5.+j+tt*.6)));
+  float kink=.05*sin(x*34.+j*2.4)*exp(-tt*1.6)*smoothstep(0.,.06,tt);
+  return rowY(j)-fall+kink+.05*sin(x*5.+tt*9.+j)*tt;
+}
 float seg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
 float motif(vec2 q,int k){
   if(k==0){ return max(length(q)-.34, -(length(q-vec2(.16,.08))-.29)); }
@@ -177,11 +201,23 @@ void main(){
   wob+=wet*(noise(vec2(ang*1.6+seed*3.,uTime*5.+seed))-.5)*.34;
   float fz=uFuzz*(1.-wet);
   float fuzz=fz*(noise(vec2(ang*13.+seed*5.,uTime*.9))-.3)*.2;
-  float R=.94+wob+fuzz-wet*.06;
-  float aa=fwidth(r)*1.3+fz*.05;
+  // loose wool fibres round the edge
+  float wool=(noise(vec2(ang*38.+seed*5.,r*4.+seed))-.45)*.05*(1.-wet);
+  float R=.94+wob+fuzz+wool-wet*.06;
+  float aa=fwidth(r)*1.3+fz*.05+.012*(1.-wet);
   float body=smoothstep(R+aa,R-aa,r);
   vec2 q=rot2(vB.z)*p;
   vec3 base=uPal[ci];
+  // knit: stitches laid out by latitude and longitude, so they crowd together
+  // towards the rim like on a real ball
+  float ky=clamp(q.y/RB,-1.,1.);
+  float kx=clamp(q.x/(RB*sqrt(max(1e-4,1.-ky*ky))),-1.,1.);
+  float krow=(asin(ky)/PI+.5)*NR, kcol=asin(kx)/PI*NC;
+  float body0=body, T=vUn;
+  if(T>0.){
+    float j=clamp(floor(krow),0.,NR-1.);
+    body*=smoothstep(0.,.012,relT(j,q.x)-T);
+  }
   float flow=uTime*(.06+wet*1.3);
   float pg=fbm(q*1.8+seed*13.+vec2(flow,-flow*.7));
   float gran=noise(q*36.+seed*7.);
@@ -194,6 +230,15 @@ void main(){
   c=mix(c,c*vec3(.88,.93,1.12),(1.-sh)*.35);
   c*=(.9+.2*pg)*(.95+.1*gran);
   c*=1.-.3*smoothstep(R-.24,R,r);
+  // stockinette: each stitch is a V of two yarn legs, with a twist in the ply
+  float kfx=fract(kcol)-.5;
+  float kv=fract(krow-abs(kfx)*1.15);
+  float kh=1.-abs(kv*2.-1.);
+  float leg=smoothstep(.0,.55,kh);
+  float ply=.5+.5*sin(kv*7.+abs(kfx)*42.+seed);
+  float kgap=smoothstep(.06,0.,abs(kfx))*.3+smoothstep(.34,.5,abs(kfx));
+  float knit=mix(.62,1.12,leg)*(1.-kgap*.42)*(.93+.12*ply);
+  c*=mix(1.,knit,1.-wet*.85);
   // moon style: craters and a slow terminator
   float cr=smoothstep(.52,.68,fbm(q*3.2+seed*31.));
   c=mix(c,c*.72,cr*uCrater);
@@ -215,8 +260,8 @@ void main(){
   // dry-brush highlight
   float hl=smoothstep(.55,0.,abs(ang-2.3))*smoothstep(.15,0.,abs(r-.66))
           *smoothstep(.3,.6,noise(vec2(ang*26.+seed,r*5.+boil*.3)));
-  c=mix(c,vec3(.98,.95,.88),hl*(.55+uGloss*.4)*(1.-wet*.6));
-  c+=uGloss*smoothstep(.2,0.,length(p-vec2(-.38,.42)))*.6;
+  c=mix(c,vec3(.98,.95,.88),hl*(.22+uGloss*.3)*(1.-wet*.6)*(.4+.6*leg));
+  c+=uGloss*smoothstep(.2,0.,length(p-vec2(-.38,.42)))*.3;
   // motif
   float m=motif(q*1.02,ci);
   vec3 mc=ci==5?base*.34:base*.42;
@@ -233,13 +278,38 @@ void main(){
     vec2 u=rot2(-.9)*(p-vec2(.16,1.14)); 
     float lf=max(length(u-vec2(.0,.1))-.2,length(u+vec2(.0,.1))-.2);
     float la=smoothstep(.02,0.,lf);
-    st=max(st,la)*uStem*(1.-wet);
+    st=max(st,la)*uStem*(1.-wet)*(1.-smoothstep(0.,.12,T));
     c=mix(c,mix(vec3(.16,.11,.09),vec3(.3,.36,.2),la),st*(1.-body));
   }
   float a=max(body*alphaBody,st);
-  float halo=(uGlow*fl+fz*.5)*exp(-max(0.,r-R)*7.)*.42*(1.-body);
+  float halo=(uGlow*fl+fz*.5)*exp(-max(0.,r-R)*7.)*.42*(1.-body0)*(1.-smoothstep(0.,TU,T));
   vec3 outc=mix(base*1.3,c,max(body,st));
   a=max(a,halo);
+  // the yarn that has come loose. Along one row, and from the end of a row to
+  // the start of the next, the time since release runs on without a break, so
+  // the rows read as one long thread peeling off and raining down.
+  if(T>0.){
+    for(int jj=0;jj<10;jj++){
+      float j=float(jj), t0=(NR-1.-j)*TU/NR;
+      if(T<t0) continue;
+      float y0=rowY(j), xw=sqrt(max(1e-3,RB*RB-y0*y0));
+      float spread=1.+.3*(T-t0);
+      float xs=p.x/spread;
+      if(abs(xs)>xw+.05) continue;
+      float tau,tb;
+      float ya=yarnY(j,xs,T,seed,tau);
+      if(tau<=0.) continue;
+      float yb=yarnY(j,xs+.012,T,seed,tb);
+      float sl=(yb-ya)/(.012*spread);
+      float dy=p.y-ya, d=abs(dy)/sqrt(1.+sl*sl);
+      float th=.068*(1.-.3*smoothstep(0.,TF,tau));
+      float cov=smoothstep(th+.02,th-.012,d)*smoothstep(xw+.05,xw-.02,abs(xs))
+               *smoothstep(0.,.025,tau)*(1.-smoothstep(TF*.72,TF,tau));
+      float tw=.5+.5*sin(xs*70.+dy*50.+j);
+      vec3 yc=base*mix(.55,1.18,smoothstep(-th,th,dy))*(.9+.16*tw);
+      outc=mix(outc,yc,cov); a=max(a,cov);
+    }
+  }
   outc=mix(outc,vec3(dot(outc,vec3(.3,.59,.11)))*.8,uGrey);
   gl_FragColor=vec4(outc,a*vAlpha);
 }

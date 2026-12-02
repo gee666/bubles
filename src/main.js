@@ -1,9 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=140ac993';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=140ac993';
-import { makeYarn } from './yarn.js?v=140ac993';
-import { WORLDS } from './worlds.js?v=140ac993';
-import { Sound } from './audio.js?v=140ac993';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=bfa41263';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=bfa41263';
+import { makeYarn } from './yarn.js?v=bfa41263';
+import { WORLDS } from './worlds.js?v=bfa41263';
+import { Sound } from './audio.js?v=bfa41263';
 
 THREE.ColorManagement.enabled = false;
 
@@ -18,8 +18,6 @@ const COLS = PORTRAIT ? 11 : 17, R = 0.5, RH = Math.sqrt(3) / 2, W = COLS + 0.5;
 const NEED_W = W + 2.1;
 const LOSE = PORTRAIT ? Math.max(14, Math.min(19, Math.floor(((NEED_W * innerHeight) / innerWidth - 6.65 - R) / RH))) : 14;
 const START_ROWS = PORTRAIT ? 10 : 9, SPEED = 26;
-// The world changes every time the score passes another multiple of this.
-const WORLD_STEP = PORTRAIT ? 350 : 500;
 // How close a flying orb may pass to a hanging one before it sticks, in orb
 // diameters. Well under 1, as in the original, so a shot can squeeze through a
 // gap that looks too tight for it.
@@ -404,7 +402,7 @@ const G = {
   state: 'title', rows: [], topShift: 0, score: 0, best: +(localStorage.getItem('bubles.best') || 0),
   misses: 5, missCap: 5, cur: null, next: null, shot: null, popping: [], fallers: [], gone: new Set(),
   world: null, pending: null, swirl: { k: 1, type: 0, t: 0 }, timeScale: 1, shots: 0,
-  nextWorld: WORLD_STEP, queued: false,
+  wantWorld: null, queued: false,
 };
 // Bumped whenever the slow motion of a big shot should no longer end on its own timer.
 let bigTok = 0;
@@ -578,6 +576,36 @@ function caption(a, b, hold = 3200) {
 }
 function toggleSound() { $('snd').classList.toggle('off', !sound.toggle()); }
 $('snd').onclick = toggleSound;
+
+// One bubble per world, coloured like its sky. The world changes only when one is clicked.
+const worldBtns = WORLDS.map((w, i) => {
+  const b = document.createElement('button'), s = w.sky;
+  const css = (c, k) => 'rgb(' + c.map((v) => Math.round(clamp(v * k, 0, 1) * 255)).join(',') + ')';
+  b.title = w.name;
+  b.style.background = `radial-gradient(circle at 36% 72%, ${css(s.glow, 1.25)}, ${css(w.skyHorCol, 1.5)} 34%, ${css(s.mid, 1.7)} 66%, ${css(s.top, 1.7)})`;
+  b.onclick = () => pickWorld(i);
+  $('worlds').append(b);
+  return b;
+});
+function markWorld(i) {
+  worldBtns.forEach((b, j) => b.classList.toggle('cur', j === i));
+  $('wbtn').style.background = worldBtns[i].style.background;
+}
+$('wbtn').onclick = () => $('worlds').classList.toggle('open');
+canvas.addEventListener('pointerdown', () => $('worlds').classList.remove('open'));
+async function pickWorld(i) {
+  $('worlds').classList.remove('open');
+  if (G.state === 'play') {
+    if (i === G.world.i) return;
+    G.state = 'busy'; G.queued = false; bigTok++; G.timeScale = 1;
+    markWorld(i);
+    await changeWorld(i); newSeat(0);
+    G.state = 'play';
+  } else if (G.shot) {
+    // a shot is in the air: the world turns once it has landed
+    G.wantWorld = i; G.queued = false; markWorld(i);
+  }
+}
 $('again').onclick = () => { if (G.state === 'play') newGame(); };
 $('begin').onclick = () => { sound.start(); $('title').classList.remove('on'); newGame(); };
 $('replay').onclick = () => { $('end').classList.remove('on'); newGame(); };
@@ -597,12 +625,12 @@ async function newGame() {
   G.state = 'busy';
   G.rows = []; G.topShift = 0; G.popping = []; G.fallers = []; G.shot = null; G.cur = G.next = null;
   G.score = 0; G.misses = G.missCap = 5; G.gone = new Set(); G.shots = 0;
-  G.nextWorld = WORLD_STEP; G.queued = false; G.timeScale = 1; bigTok++;
+  G.wantWorld = null; G.queued = false; G.timeScale = 1; bigTok++;
   yarn.clear();
   setScore(0); orbU.uGrey.value = 0;
   for (let r = 0; r < START_ROWS; r++) G.rows.push(Array.from({ length: COLS }, () => newOrb((Math.random() * 6) | 0)));
   G.swirl.k = 1; G.swirl.type = G.world.def.form;
-  $('hud').classList.add('on'); $('world').textContent = G.world.def.name;
+  $('hud').classList.add('on'); $('world').textContent = G.world.def.name; markWorld(G.world.i);
   const r0 = U.uReveal.value;
   tween(1.5, (k) => { U.uReveal.value = lerp(r0, 0, k); });
   caption(G.world.def.name, 'here the orbs are ' + G.world.def.note);
@@ -693,11 +721,11 @@ async function endTurn() {
   // the orb in the nest keeps its colour even if that colour is gone (as in the original)
   if (G.next && !left.includes(G.next.color)) G.next.color = pickColor();
   loadNext(false);
-  if (G.score >= G.nextWorld) {
-    while (G.score >= G.nextWorld) G.nextWorld += WORLD_STEP;
+  const want = G.wantWorld; G.wantWorld = null;
+  if (want !== null && want !== G.world.i) {
     G.queued = false; bigTok++; G.timeScale = 1;
     await wait(0.8, true);
-    await changeWorld(); newSeat(0);
+    await changeWorld(want); newSeat(0);
   } else if (G.shots % SEAT_SHOTS === 0) newSeat();
   G.state = 'play';
   if (G.queued) { G.queued = false; updateAim(); fire(); }
@@ -720,14 +748,15 @@ async function descend(n) {
   await wait(0.2, true);
 }
 
-async function changeWorld() {
-  const from = G.world, toI = (from.i + 1) % WORLDS.length;
-  if (!G.pending || G.pending.i !== toI) G.pending = makeWorld(toI);
+async function changeWorld(toI) {
+  const from = G.world;
+  if (G.pending && G.pending.i !== toI) { G.pending.stage.dispose(); G.pending = null; }
+  if (!G.pending) G.pending = makeWorld(toI);
   const to = G.pending; G.pending = null;
   sound.swell(); bars(true);
   G.swirl.type = to.def.form;
   caption(to.def.name, 'the orbs turn into ' + to.def.note, 4200);
-  $('world').textContent = to.def.name;
+  $('world').textContent = to.def.name; markWorld(toI);
   // lift every orb off the board into a slow 3D flock and fly the camera round it
   cam({ dolly: 1.28, fov: 40, pitch: -0.05, yaw: 0, roll: 0 }, 0.9);
   const lift = tween(1.2, (k) => { G.swirl.k = ease(k); }, true);
@@ -1028,7 +1057,7 @@ if (location.search.includes('debug')) {
   window.__G = G;
   window.__dbg = {
     fire(a) { aim.dx = Math.cos(a); aim.dy = Math.sin(a); aim.sim = simulate(aim.dx, aim.dy); return fire(); },
-    async turn() { G.state = 'busy'; await changeWorld(); cam(null, 2); G.state = 'play'; },
+    async turn() { G.state = 'busy'; await changeWorld((G.world.i + 1) % WORLDS.length); cam(null, 2); G.state = 'play'; },
     analyze, simulate, cam, rig, goal, finish, descend, newSeat, yarn,
     jump(i) { G.world.stage.dispose(); const w = makeWorld(i); while (!w.done) stepWorld(w, 50); w.stage.group.visible = true; G.world = w; mixSky(w.def, w.def, 0); cam(null, 5); G.pending = null; },
   };

@@ -1,9 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=08c50eae';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=08c50eae';
-import { makeYarn } from './yarn.js?v=08c50eae';
-import { WORLDS } from './worlds.js?v=08c50eae';
-import { Sound } from './audio.js?v=08c50eae';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=140ac993';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=140ac993';
+import { makeYarn } from './yarn.js?v=140ac993';
+import { WORLDS } from './worlds.js?v=140ac993';
+import { Sound } from './audio.js?v=140ac993';
 
 THREE.ColorManagement.enabled = false;
 
@@ -18,6 +18,8 @@ const COLS = PORTRAIT ? 11 : 17, R = 0.5, RH = Math.sqrt(3) / 2, W = COLS + 0.5;
 const NEED_W = W + 2.1;
 const LOSE = PORTRAIT ? Math.max(14, Math.min(19, Math.floor(((NEED_W * innerHeight) / innerWidth - 6.65 - R) / RH))) : 14;
 const START_ROWS = PORTRAIT ? 10 : 9, SPEED = 26;
+// The world changes every time the score passes another multiple of this.
+const WORLD_STEP = PORTRAIT ? 350 : 500;
 // How close a flying orb may pass to a hanging one before it sticks, in orb
 // diameters. Well under 1, as in the original, so a shot can squeeze through a
 // gap that looks too tight for it.
@@ -402,7 +404,10 @@ const G = {
   state: 'title', rows: [], topShift: 0, score: 0, best: +(localStorage.getItem('bubles.best') || 0),
   misses: 5, missCap: 5, cur: null, next: null, shot: null, popping: [], fallers: [], gone: new Set(),
   world: null, pending: null, swirl: { k: 1, type: 0, t: 0 }, timeScale: 1, shots: 0,
+  nextWorld: WORLD_STEP, queued: false,
 };
+// Bumped whenever the slow motion of a big shot should no longer end on its own timer.
+let bigTok = 0;
 
 // ----------------------------------------------------------------- yarn
 // The thread that comes off an unravelling orb falls to here.
@@ -582,15 +587,17 @@ function loadNext(first) {
   G.cur = G.next || newOrb(pickColor());
   G.next = newOrb(pickColor());
   G.next.scale = 0; G.next.x = LAUNCH.x - 2.4; G.next.y = LAUNCH.y - 0.3;
-  const n = G.next; tween(0.3, (k) => { n.scale = 0.7 * backOut(k); });
+  // either orb may be fired or moved up before its tween is over, so each tween lets go then
+  const n = G.next; tween(0.3, (k) => { if (G.next === n) n.scale = 0.7 * backOut(k); });
   const c = G.cur, x0 = first ? LAUNCH.x : c.x, y0 = first ? LAUNCH.y : c.y, s0 = first ? 0 : c.scale;
-  tween(0.28, (k) => { c.x = lerp(x0, LAUNCH.x, ease(k)); c.y = lerp(y0, LAUNCH.y, ease(k)) + Math.sin(k * Math.PI) * 0.7; c.scale = lerp(s0, 1, k); });
+  tween(0.28, (k) => { if (G.cur !== c) return; c.x = lerp(x0, LAUNCH.x, ease(k)); c.y = lerp(y0, LAUNCH.y, ease(k)) + Math.sin(k * Math.PI) * 0.7; c.scale = lerp(s0, 1, k); });
 }
 
 async function newGame() {
   G.state = 'busy';
   G.rows = []; G.topShift = 0; G.popping = []; G.fallers = []; G.shot = null; G.cur = G.next = null;
   G.score = 0; G.misses = G.missCap = 5; G.gone = new Set(); G.shots = 0;
+  G.nextWorld = WORLD_STEP; G.queued = false; G.timeScale = 1; bigTok++;
   yarn.clear();
   setScore(0); orbU.uGrey.value = 0;
   for (let r = 0; r < START_ROWS; r++) G.rows.push(Array.from({ length: COLS }, () => newOrb((Math.random() * 6) | 0)));
@@ -611,8 +618,9 @@ async function newGame() {
 }
 
 async function fire() {
-  if (G.state !== 'play' || !aim.sim || !aim.sim.cell || !G.cur) return;
-  G.state = 'busy'; G.shots++;
+  // a click while the last shot is still in the air is kept and fired when it lands
+  if (G.state !== 'play' || !aim.sim || !aim.sim.cell || !G.cur) { if (G.shot) G.queued = true; return; }
+  G.queued = false; G.state = 'busy'; G.shots++;
   const sim = aim.sim, orb = G.cur, out = analyze(sim.cell, orb.color);
   const tx = cellX(sim.cell[0], sim.cell[1]), ty = cellY(sim.cell[0]);
   const big = out.group.length + out.drops.length >= 9;
@@ -646,10 +654,14 @@ async function fire() {
       G.popping.push({ orb: b, t: -i * 0.055, i, col });
     });
     setScore(out.group.length * 10, tx, ty);
-    await wait(out.group.length * 0.055 + 0.12);
-    if (out.drops.length) { letFall(out.drops, tx); await wait(big ? 0.9 : 0.45); }
+    // The board is settled at once, so the next shot can go while the orbs are
+    // still unravelling and falling. Only the pictures lag behind.
+    if (out.drops.length) letFall(out.drops, tx, out.group.length * 0.055 + 0.12);
     trimRows();
-    if (big) { await wait(0.2); G.timeScale = 1; cam(null, 0.7); }
+    if (big) {
+      const tok = ++bigTok;
+      wait(1, true).then(() => { if (tok !== bigTok) return; G.timeScale = 1; if (G.state === 'play') cam(null, 0.7); });
+    }
   } else {
     G.misses--; sound.miss();
     if (G.misses <= 0) {
@@ -662,30 +674,33 @@ async function fire() {
 }
 
 // Orbs that have lost their hold drop off the board, 20 points each.
-function letFall(drops, tx) {
+function letFall(drops, tx, delay = 0) {
   let sx = 0, sy = 0;
   drops.forEach(([dr, dc], i) => {
     const b = G.rows[dr][dc]; G.rows[dr][dc] = null;
     b.x = cellX(dr, dc) + b.ox; b.y = cellY(dr) + b.oy; sx += b.x; sy += b.y;
-    G.fallers.push({ orb: b, vx: (Math.random() - 0.5) * 4 + (b.x - tx) * 0.5, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.3) * 9, t: -i * 0.02, i });
+    G.fallers.push({ orb: b, vx: (Math.random() - 0.5) * 4 + (b.x - tx) * 0.5, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.3) * 9, t: -delay - i * 0.02, i });
   });
   setScore(drops.length * 20, sx / drops.length, sy / drops.length - 1);
 }
 
-// What every shot ends with: has the game been won or lost, has a colour gone.
+// What every shot ends with: has the game been won or lost, is it time for the next world.
 async function endTurn() {
-  G.timeScale = 1;
   const left = present();
   if (!left.length) return finish(true);
   if (G.rows.length > LOSE) return finish(false);
-  let turned = false;
-  for (let k = 0; k < 6; k++) if (!left.includes(k) && !G.gone.has(k)) { G.gone.add(k); turned = true; }
+  for (let k = 0; k < 6; k++) if (!left.includes(k)) G.gone.add(k);
   // the orb in the nest keeps its colour even if that colour is gone (as in the original)
   if (G.next && !left.includes(G.next.color)) G.next.color = pickColor();
   loadNext(false);
-  if (turned) { await changeWorld(); newSeat(0); }
-  else if (G.shots % SEAT_SHOTS === 0) newSeat();
+  if (G.score >= G.nextWorld) {
+    while (G.score >= G.nextWorld) G.nextWorld += WORLD_STEP;
+    G.queued = false; bigTok++; G.timeScale = 1;
+    await wait(0.8, true);
+    await changeWorld(); newSeat(0);
+  } else if (G.shots % SEAT_SHOTS === 0) newSeat();
   G.state = 'play';
+  if (G.queued) { G.queued = false; updateAim(); fire(); }
 }
 
 async function descend(n) {
@@ -853,7 +868,7 @@ function update(dt, rdt, t) {
     if (p.t < 0) continue;
     if (!p.go) {
       p.go = true; yarn.spawn(p);
-      sound.pop(p.i, p.col); splat(o.x, o.y + 0.3, 0, o.color, 3, 1.6, 0.13, 5); stain(o.x, o.y, 0, 0.15 + Math.random() * 0.1);
+      sound.pop(p.i, p.col); splat(o.x, o.y - 0.3, 0, o.color, 3, 1.6, 0.13, 5); stain(o.x, o.y, 0, 0.15 + Math.random() * 0.1);
       o.ox = o.oy = 0; o.wet = 0; o.st = 0; o.rot = 0;
     }
     // The orb unravels in the shader. Here it only shivers as the yarn is tugged.

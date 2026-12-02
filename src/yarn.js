@@ -3,7 +3,7 @@
 // ground in loops until it fades.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { KNIT } from './shaders.js?v=08c50eae';
+import { KNIT } from './shaders.js?v=140ac993';
 
 const MAXT = 44, NP = 46, HALF = 0.05;
 const LINGER = 7, FADE = 1.6;
@@ -50,7 +50,7 @@ export function makeYarn({ scene, camera, palette, groundY, minX, maxX, uGrey })
   // where the stitch being pulled is, T seconds into the unravelling
   const fp = [0, 0];
   function front(T, o) {
-    const u = clamp(T / KNIT.time, 0, 0.9999) * KNIT.rows, m = Math.floor(u), f = u - m, j = KNIT.rows - 1 - m;
+    const u = clamp(T / KNIT.time, 0, 0.9999) * KNIT.rows, m = Math.floor(u), f = u - m, j = m;
     const y = -KNIT.radius * Math.cos(((j + 0.5) / KNIT.rows) * Math.PI), xw = Math.sqrt(Math.max(0, KNIT.radius * KNIT.radius - y * y));
     fp[0] = o.x + xw * (2 * f - 1) * (m % 2 ? -1 : 1) * 0.5 * o.scale; fp[1] = o.y + y * 0.5 * o.scale;
   }

@@ -158,14 +158,14 @@ uniform vec3 uPal[6];
 uniform float uTime,uGloss,uGlow,uFuzz,uRibs,uCrater,uClear,uStem,uGrey;
 ${NOISE}
 // Every orb is knitted: NR rows of stitches from pole to pole. It comes apart
-// the way knitting does, one row at a time from the top, each row pulled out
+// the way knitting does, one row at a time from the bottom, each row pulled out
 // in the opposite direction to the one before. TU is how long that takes. The
 // thread that comes off is drawn by src/yarn.js, which follows the same stitch.
 const float NR=${KNIT.rows}., NC=10., RB=${KNIT.radius}, TU=${KNIT.time}, PI=3.14159265;
 float rowY(float j){ return -RB*cos((j+.5)/NR*PI); }
 // when the stitch at x in row j is pulled loose, in seconds
 float relT(float j,float x){
-  float y=rowY(j), m=NR-1.-j;
+  float y=rowY(j), m=j;
   float f=clamp(x/sqrt(max(1e-3,RB*RB-y*y))*.5+.5,0.,1.);
   if(mod(m,2.)>.5) f=1.-f;
   return (m+f)*TU/NR;

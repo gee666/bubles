@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=c4862eef';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=c4862eef';
-import { WORLDS } from './worlds.js?v=c4862eef';
-import { Sound } from './audio.js?v=c4862eef';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=0532dc09';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=0532dc09';
+import { WORLDS } from './worlds.js?v=0532dc09';
+import { Sound } from './audio.js?v=0532dc09';
 
 THREE.ColorManagement.enabled = false;
 
@@ -16,7 +16,11 @@ const PORTRAIT = isPortrait();
 const COLS = PORTRAIT ? 11 : 17, R = 0.5, RH = Math.sqrt(3) / 2, W = COLS + 0.5;
 const NEED_W = W + 2.1;
 const LOSE = PORTRAIT ? Math.max(14, Math.min(19, Math.floor(((NEED_W * innerHeight) / innerWidth - 6.65 - R) / RH))) : 14;
-const START_ROWS = PORTRAIT ? 10 : 9, SPEED = 26, HIT = 0.84;
+const START_ROWS = PORTRAIT ? 10 : 9, SPEED = 26;
+// How close a flying orb may pass to a hanging one before it sticks, in orb
+// diameters. Well under 1, as in the original, so a shot can squeeze through a
+// gap that looks too tight for it.
+const HIT = 0.68;
 const HH = 8.6, HW = 12.9;
 const LAUNCH = { x: W / 2, y: -(R + LOSE * RH + 1.15) };
 const GROUND = LAUNCH.y - 1.3;
@@ -612,7 +616,7 @@ async function fire() {
   const [r, c] = sim.cell;
   while (G.rows.length <= r) G.rows.push(new Array(COLS).fill(null));
   G.rows[r][c] = orb;
-  orb.ox = orb.x - tx; orb.oy = orb.y - ty; orb.st = 0; orb.dry = 3.5;
+  orb.ox = orb.x - tx; orb.oy = orb.y - ty; orb.st = 0; orb.dry = 3.5; orb.scale = 1;
   const last = sim.path[sim.path.length - 1], prev = sim.path[sim.path.length - 2];
   const l = Math.hypot(last[0] - prev[0], last[1] - prev[1]) || 1, ix = (last[0] - prev[0]) / l, iy = (last[1] - prev[1]) / l;
   eachOrb((b, br, bc) => {
@@ -800,6 +804,19 @@ function update(dt, rdt, t) {
         if (s.seg < s.path.length - 1) { sound.bounce(); splat(o.x, o.y, 0, o.color, 8, 5, 0.3); stain(o.x, o.y, 0, 0.05); }
       }
     }
+    // squeezing past: the wet blob thins out and shoulders its neighbours aside
+    let md = 2;
+    const sr = Math.round((-o.y - R) / RH);
+    for (let r = Math.max(0, sr - 1); r <= sr + 1; r++) {
+      const row = G.rows[r]; if (!row) continue;
+      for (let c = 0; c < COLS; c++) {
+        const b = row[c]; if (!b) continue;
+        const ex = cellX(r, c) - o.x, ey = cellY(r) - o.y, d = Math.hypot(ex, ey) || 1;
+        if (d < md) md = d;
+        if (d < 1.03) { const f = (1.03 - d) * 130 * dt; b.vx += (ex / d) * f; b.vy += (ey / d) * f; }
+      }
+    }
+    o.scale += (clamp(lerp(0.76, 1, (md - HIT) / (1 - HIT)), 0.76, 1) - o.scale) * Math.min(1, dt * 40);
     s.trail += dt;
     if (s.trail > 0.012) { s.trail = 0; splat(o.x - o.sx * 0.3, o.y - o.sy * 0.3, 0, o.color, 1, 0.8, 0.34, 2); }
         if (s.seg >= s.path.length - 1) s.res();
@@ -883,7 +900,7 @@ function draw(t, rdt) {
   for (const p of G.popping) put(p.orb, p.orb.x, p.orb.y, 0, p.orb.scale);
   if (G.next) put(G.next, G.next.x, G.next.y, 0.1, G.next.scale);
   if (G.cur) put(G.cur, G.cur.x, G.cur.y, 0.1, G.cur.scale * (1 + 0.03 * Math.sin(t * 4)));
-  if (G.shot) put(G.shot.orb, G.shot.orb.x, G.shot.orb.y, 0, 1);
+  if (G.shot) put(G.shot.orb, G.shot.orb.x, G.shot.orb.y, 0, G.shot.orb.scale);
   orbGeo.instanceCount = instN;
   iA.needsUpdate = iB.needsUpdate = iC.needsUpdate = true;
 

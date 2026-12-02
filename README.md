@@ -13,6 +13,7 @@ What is different is how you watch it.
 - Each world starts as a grey-brown underpainting. Every pop lets a little more colour in.
 - When a colour is cleared the world changes. The orbs lift off into a flock, the camera flies once around them, the old scenery falls flat and the next one stands up. The orbs come back as something else: fruit, water drops, paper lanterns, spores, small moons.
 - A shot turns into a blob of wet paint while it flies and dries when it lands.
+- The orbs are knitted. A matched orb unravels from the top, one row at a time, into one long thread that falls to the grass.
 
 ## Run it locally
 
@@ -30,5 +31,6 @@ Add `?debug` to the URL for a few console helpers on `window.__dbg`.
 - `src/shaders.js` has the GLSL for the sky, the scenery layers and the orbs.
 - `src/worlds.js` describes the five worlds and paints their scenery.
 - `src/paint.js` is the brush kit.
+- `src/yarn.js` is the thread that comes off an unravelling orb.
 - `src/audio.js` synthesises all sound with Web Audio.
 - `vendor/three.module.min.js` is three.js r160.

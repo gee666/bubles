@@ -2,6 +2,9 @@
 // layers, and the orbs. Nothing here samples a pre-made picture of an orb or a
 // sky. Both are drawn per pixel, every frame, so they can move and morph.
 
+// Shared with src/yarn.js so the thread leaves the orb at the stitch being pulled.
+export const KNIT = { rows: 10, radius: 0.94, time: 0.7 };
+
 const NOISE = /* glsl */ `
 float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -138,8 +141,6 @@ attribute float iD; // seconds since the orb began to unravel, 0 = whole
 varying vec2 vP; varying vec4 vB; varying float vAlpha,vUn;
 void main(){
   vec2 q=position.xy;
-  // an unravelling orb needs room underneath for its yarn to fall into
-  if(iD>0.){ q.x*=1.6; if(q.y<0.) q.y-=7.; }
   vP=q*1.45; vB=iB; vAlpha=iC.w; vUn=iD;
   vec2 d=iC.xy; float s=iC.z;
   vec2 along=d*dot(q,d), perp=q-along;
@@ -158,9 +159,9 @@ uniform float uTime,uGloss,uGlow,uFuzz,uRibs,uCrater,uClear,uStem,uGrey;
 ${NOISE}
 // Every orb is knitted: NR rows of stitches from pole to pole. It comes apart
 // the way knitting does, one row at a time from the top, each row pulled out
-// in the opposite direction to the one before. TU is how long that takes and
-// TF how long a freed piece of yarn lasts while it falls.
-const float NR=10., NC=10., RB=.94, TU=.7, TF=.85, PI=3.14159265;
+// in the opposite direction to the one before. TU is how long that takes. The
+// thread that comes off is drawn by src/yarn.js, which follows the same stitch.
+const float NR=${KNIT.rows}., NC=10., RB=${KNIT.radius}, TU=${KNIT.time}, PI=3.14159265;
 float rowY(float j){ return -RB*cos((j+.5)/NR*PI); }
 // when the stitch at x in row j is pulled loose, in seconds
 float relT(float j,float x){
@@ -168,17 +169,6 @@ float relT(float j,float x){
   float f=clamp(x/sqrt(max(1e-3,RB*RB-y*y))*.5+.5,0.,1.);
   if(mod(m,2.)>.5) f=1.-f;
   return (m+f)*TU/NR;
-}
-// The freed yarn hangs in long threads. frontY is the height of the row being
-// pulled out at time s, fallD how far a bit of yarn has dropped at a given age.
-float frontY(float s){ return RB*cos(PI*clamp(s/TU,0.,1.)); }
-float fallD(float tt){ return 5.5*tt+7.*tt*tt; }
-// where a thread is, sideways, for the bit of it that came loose tau seconds ago
-float threadX(float tau,float y,float T,float at,float ph){
-  float yf=frontY(T-tau), loose=min(tau*5.,1.);
-  float x=at*sqrt(max(0.,RB*RB-yf*yf))+at*tau*.9;
-  x+=loose*(.06+.42*tau)*sin(tau*9.+ph-T*3.5);
-  return x+loose*.04*sin(y*26.+ph*3.)*exp(-tau*1.2);
 }
 float seg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
 float motif(vec2 q,int k){
@@ -284,34 +274,9 @@ void main(){
     c=mix(c,mix(vec3(.16,.11,.09),vec3(.3,.36,.2),la),st*(1.-body));
   }
   float a=max(body*alphaBody,st);
-  float halo=(uGlow*fl+fz*.5)*exp(-max(0.,r-R)*7.)*.42*(1.-body0)*(1.-smoothstep(0.,TU,T));
+  float halo=(uGlow*fl+fz*.5)*exp(-max(0.,r-R)*7.)*.42*(1.-body0)*(1.-smoothstep(0.,TU*.5,T));
   vec3 outc=mix(base*1.3,c,max(body,st));
   a=max(a,halo);
-  // the yarn that has come loose: three long threads, each paid out from the
-  // edge of the shrinking ball for as long as it lasts, then let go
-  if(T>0.){
-    float lo=max(0.,T-TU);
-    for(int k=0;k<3;k++){
-      float fk=float(k), ph=seed*6.+fk*2.1;
-      float at=(fk-1.)*.62+.14*sin(seed*7.+fk*2.);
-      float sp=.82+.36*fract(seed*1.7+fk*.37);
-      float ytop=frontY(T-lo)-sp*fallD(lo), ybot=RB-sp*fallD(T);
-      if(p.y>ytop+.08||p.y<ybot) continue;
-      // which bit of the thread is at this height: older yarn hangs lower
-      float tl=lo, tr=T;
-      for(int it=0;it<10;it++){ float tm=.5*(tl+tr); if(frontY(T-tm)-sp*fallD(tm)>p.y) tl=tm; else tr=tm; }
-      float tau=.5*(tl+tr), vy=sp*(5.5+14.*tau);
-      float xc=threadX(tau,p.y,T,at,ph);
-      float sl=(threadX(tau+.008,p.y-.008*vy,T,at,ph)-xc)/(.008*vy);
-      float dx=p.x-xc, d=abs(dx)/sqrt(1.+sl*sl);
-      float th=.07*(1.-.3*smoothstep(0.,TF,tau));
-      float cov=smoothstep(th+.02,th-.012,d)*smoothstep(ybot,ybot+.12,p.y)
-               *smoothstep(ytop+.08,ytop,p.y)*(1.-smoothstep(TF*.72,TF,tau));
-      float tw=.5+.5*sin(p.y*70.+dx*50.+fk);
-      vec3 yc=base*mix(1.18,.55,smoothstep(-th,th,dx))*(.9+.16*tw);
-      outc=mix(outc,yc,cov); a=max(a,cov);
-    }
-  }
   outc=mix(outc,vec3(dot(outc,vec3(.3,.59,.11)))*.8,uGrey);
   gl_FragColor=vec4(outc,a*vAlpha);
 }

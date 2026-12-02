@@ -1,8 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=b6725439';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=b6725439';
-import { WORLDS } from './worlds.js?v=b6725439';
-import { Sound } from './audio.js?v=b6725439';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=08c50eae';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=08c50eae';
+import { makeYarn } from './yarn.js?v=08c50eae';
+import { WORLDS } from './worlds.js?v=08c50eae';
+import { Sound } from './audio.js?v=08c50eae';
 
 THREE.ColorManagement.enabled = false;
 
@@ -270,8 +271,8 @@ const iC = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 4), 4);
 const iD = new THREE.InstancedBufferAttribute(new Float32Array(MAXI), 1);
 for (const a of [iA, iB, iC, iD]) a.setUsage(THREE.DynamicDrawUsage);
 orbGeo.setAttribute('iA', iA); orbGeo.setAttribute('iB', iB); orbGeo.setAttribute('iC', iC); orbGeo.setAttribute('iD', iD);
-// How long an orb takes to come apart: TU + TF in the orb shader, plus a breath.
-const UNRAVEL = 1.6;
+// How long an orb takes to come apart.
+const UNRAVEL = KNIT.time + 0.03;
 const palRGB = PALETTE.map((k) => { const c = new THREE.Color().setHSL(k.h / 360, k.s / 100, k.l / 100); return new THREE.Vector3(c.r, c.g, c.b); });
 const orbU = {
   uPal: { value: palRGB }, uTime: U.uTime, uGrey: { value: 0 },
@@ -402,6 +403,11 @@ const G = {
   misses: 5, missCap: 5, cur: null, next: null, shot: null, popping: [], fallers: [], gone: new Set(),
   world: null, pending: null, swirl: { k: 1, type: 0, t: 0 }, timeScale: 1, shots: 0,
 };
+
+// ----------------------------------------------------------------- yarn
+// The thread that comes off an unravelling orb falls to here.
+const YARN_Y = GROUND + 0.5;
+const yarn = makeYarn({ scene, camera, palette: palRGB, groundY: YARN_Y, minX: 0.2, maxX: W - 0.2, uGrey: orbU.uGrey });
 
 const shiftOf = (r) => (G.topShift + r) & 1;
 const cellX = (r, c) => R + c + (shiftOf(r) ? 0.5 : 0);
@@ -585,6 +591,7 @@ async function newGame() {
   G.state = 'busy';
   G.rows = []; G.topShift = 0; G.popping = []; G.fallers = []; G.shot = null; G.cur = G.next = null;
   G.score = 0; G.misses = G.missCap = 5; G.gone = new Set(); G.shots = 0;
+  yarn.clear();
   setScore(0); orbU.uGrey.value = 0;
   for (let r = 0; r < START_ROWS; r++) G.rows.push(Array.from({ length: COLS }, () => newOrb((Math.random() * 6) | 0)));
   G.swirl.k = 1; G.swirl.type = G.world.def.form;
@@ -640,16 +647,7 @@ async function fire() {
     });
     setScore(out.group.length * 10, tx, ty);
     await wait(out.group.length * 0.055 + 0.12);
-    if (out.drops.length) {
-      out.drops.forEach(([dr, dc], i) => {
-        const b = G.rows[dr][dc]; G.rows[dr][dc] = null;
-        b.x = cellX(dr, dc) + b.ox; b.y = cellY(dr) + b.oy;
-        G.fallers.push({ orb: b, vx: (Math.random() - 0.5) * 4 + (b.x - tx) * 0.5, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.3) * 9, t: -i * 0.02, i });
-      });
-      let sx = 0, sy = 0; out.drops.forEach(([dr, dc]) => { sx += cellX(dr, dc); sy += cellY(dr); });
-      setScore(out.drops.length * 20, sx / out.drops.length, sy / out.drops.length - 1);
-      await wait(big ? 0.9 : 0.45);
-    }
+    if (out.drops.length) { letFall(out.drops, tx); await wait(big ? 0.9 : 0.45); }
     trimRows();
     if (big) { await wait(0.2); G.timeScale = 1; cam(null, 0.7); }
   } else {
@@ -660,8 +658,23 @@ async function fire() {
       G.missCap = G.missCap > 1 ? G.missCap - 1 : 5; G.misses = G.missCap;
     }
   }
-  G.timeScale = 1;
+  await endTurn();
+}
 
+// Orbs that have lost their hold drop off the board, 20 points each.
+function letFall(drops, tx) {
+  let sx = 0, sy = 0;
+  drops.forEach(([dr, dc], i) => {
+    const b = G.rows[dr][dc]; G.rows[dr][dc] = null;
+    b.x = cellX(dr, dc) + b.ox; b.y = cellY(dr) + b.oy; sx += b.x; sy += b.y;
+    G.fallers.push({ orb: b, vx: (Math.random() - 0.5) * 4 + (b.x - tx) * 0.5, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.3) * 9, t: -i * 0.02, i });
+  });
+  setScore(drops.length * 20, sx / drops.length, sy / drops.length - 1);
+}
+
+// What every shot ends with: has the game been won or lost, has a colour gone.
+async function endTurn() {
+  G.timeScale = 1;
   const left = present();
   if (!left.length) return finish(true);
   if (G.rows.length > LOSE) return finish(false);
@@ -836,9 +849,10 @@ function update(dt, rdt, t) {
   });
 
   for (let i = G.popping.length - 1; i >= 0; i--) {
-    const p = G.popping[i], o = p.orb, was = p.t; p.t += dt;
+    const p = G.popping[i], o = p.orb; p.t += dt;
     if (p.t < 0) continue;
-    if (was < 0) {
+    if (!p.go) {
+      p.go = true; yarn.spawn(p);
       sound.pop(p.i, p.col); splat(o.x, o.y + 0.3, 0, o.color, 3, 1.6, 0.13, 5); stain(o.x, o.y, 0, 0.15 + Math.random() * 0.1);
       o.ox = o.oy = 0; o.wet = 0; o.st = 0; o.rot = 0;
     }
@@ -847,6 +861,7 @@ function update(dt, rdt, t) {
     o.scale = 1 + 0.07 * Math.sin(p.t * 46) * Math.exp(-p.t * 5);
     if (p.t >= UNRAVEL) G.popping.splice(i, 1);
   }
+  yarn.update(dt, t);
   for (let i = G.fallers.length - 1; i >= 0; i--) {
     const f = G.fallers[i], o = f.orb; f.t += dt;
     if (f.t < 0) continue;
@@ -934,6 +949,7 @@ function draw(t, rdt) {
     m.scale.setScalar(0.75 + 0.2 * Math.sin(t * 5 + d.ph));
     m.material.opacity = d.a * (0.7 + 0.3 * Math.sin(t * 3.1 + d.ph));
   });
+  yarn.build();
   for (const m of clumps) { m.quaternion.copy(camera.quaternion); if (m.userData.rot) m.rotateZ(m.userData.rot); }
   renderer.render(scene, camera);
 }
@@ -998,7 +1014,7 @@ if (location.search.includes('debug')) {
   window.__dbg = {
     fire(a) { aim.dx = Math.cos(a); aim.dy = Math.sin(a); aim.sim = simulate(aim.dx, aim.dy); return fire(); },
     async turn() { G.state = 'busy'; await changeWorld(); cam(null, 2); G.state = 'play'; },
-    analyze, simulate, cam, rig, goal, finish, descend, newSeat,
+    analyze, simulate, cam, rig, goal, finish, descend, newSeat, yarn,
     jump(i) { G.world.stage.dispose(); const w = makeWorld(i); while (!w.done) stepWorld(w, 50); w.stage.group.visible = true; G.world = w; mixSky(w.def, w.def, 0); cam(null, 5); G.pending = null; },
   };
 }

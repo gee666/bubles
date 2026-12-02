@@ -139,7 +139,7 @@ varying vec2 vP; varying vec4 vB; varying float vAlpha,vUn;
 void main(){
   vec2 q=position.xy;
   // an unravelling orb needs room underneath for its yarn to fall into
-  if(iD>0.&&q.y<0.) q.y-=7.;
+  if(iD>0.){ q.x*=1.6; if(q.y<0.) q.y-=7.; }
   vP=q*1.45; vB=iB; vAlpha=iC.w; vUn=iD;
   vec2 d=iC.xy; float s=iC.z;
   vec2 along=d*dot(q,d), perp=q-along;
@@ -169,13 +169,16 @@ float relT(float j,float x){
   if(mod(m,2.)>.5) f=1.-f;
   return (m+f)*TU/NR;
 }
-// height of row j's yarn at x once it is loose: it keeps its kinks and drops
-float yarnY(float j,float x,float T,float seed,out float tau){
-  tau=T-relT(j,x);
-  float tt=max(tau,0.);
-  float fall=(4.*tt+7.*tt*tt)*(.45+1.1*noise(vec2(x*1.7+j*3.7,seed*5.+j+tt*.6)));
-  float kink=.05*sin(x*34.+j*2.4)*exp(-tt*1.6)*smoothstep(0.,.06,tt);
-  return rowY(j)-fall+kink+.05*sin(x*5.+tt*9.+j)*tt;
+// The freed yarn hangs in long threads. frontY is the height of the row being
+// pulled out at time s, fallD how far a bit of yarn has dropped at a given age.
+float frontY(float s){ return RB*cos(PI*clamp(s/TU,0.,1.)); }
+float fallD(float tt){ return 5.5*tt+7.*tt*tt; }
+// where a thread is, sideways, for the bit of it that came loose tau seconds ago
+float threadX(float tau,float y,float T,float at,float ph){
+  float yf=frontY(T-tau), loose=min(tau*5.,1.);
+  float x=at*sqrt(max(0.,RB*RB-yf*yf))+at*tau*.9;
+  x+=loose*(.06+.42*tau)*sin(tau*9.+ph-T*3.5);
+  return x+loose*.04*sin(y*26.+ph*3.)*exp(-tau*1.2);
 }
 float seg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
 float motif(vec2 q,int k){
@@ -284,28 +287,28 @@ void main(){
   float halo=(uGlow*fl+fz*.5)*exp(-max(0.,r-R)*7.)*.42*(1.-body0)*(1.-smoothstep(0.,TU,T));
   vec3 outc=mix(base*1.3,c,max(body,st));
   a=max(a,halo);
-  // the yarn that has come loose. Along one row, and from the end of a row to
-  // the start of the next, the time since release runs on without a break, so
-  // the rows read as one long thread peeling off and raining down.
+  // the yarn that has come loose: three long threads, each paid out from the
+  // edge of the shrinking ball for as long as it lasts, then let go
   if(T>0.){
-    for(int jj=0;jj<10;jj++){
-      float j=float(jj), t0=(NR-1.-j)*TU/NR;
-      if(T<t0) continue;
-      float y0=rowY(j), xw=sqrt(max(1e-3,RB*RB-y0*y0));
-      float spread=1.+.3*(T-t0);
-      float xs=p.x/spread;
-      if(abs(xs)>xw+.05) continue;
-      float tau,tb;
-      float ya=yarnY(j,xs,T,seed,tau);
-      if(tau<=0.) continue;
-      float yb=yarnY(j,xs+.012,T,seed,tb);
-      float sl=(yb-ya)/(.012*spread);
-      float dy=p.y-ya, d=abs(dy)/sqrt(1.+sl*sl);
-      float th=.068*(1.-.3*smoothstep(0.,TF,tau));
-      float cov=smoothstep(th+.02,th-.012,d)*smoothstep(xw+.05,xw-.02,abs(xs))
-               *smoothstep(0.,.025,tau)*(1.-smoothstep(TF*.72,TF,tau));
-      float tw=.5+.5*sin(xs*70.+dy*50.+j);
-      vec3 yc=base*mix(.55,1.18,smoothstep(-th,th,dy))*(.9+.16*tw);
+    float lo=max(0.,T-TU);
+    for(int k=0;k<3;k++){
+      float fk=float(k), ph=seed*6.+fk*2.1;
+      float at=(fk-1.)*.62+.14*sin(seed*7.+fk*2.);
+      float sp=.82+.36*fract(seed*1.7+fk*.37);
+      float ytop=frontY(T-lo)-sp*fallD(lo), ybot=RB-sp*fallD(T);
+      if(p.y>ytop+.08||p.y<ybot) continue;
+      // which bit of the thread is at this height: older yarn hangs lower
+      float tl=lo, tr=T;
+      for(int it=0;it<10;it++){ float tm=.5*(tl+tr); if(frontY(T-tm)-sp*fallD(tm)>p.y) tl=tm; else tr=tm; }
+      float tau=.5*(tl+tr), vy=sp*(5.5+14.*tau);
+      float xc=threadX(tau,p.y,T,at,ph);
+      float sl=(threadX(tau+.008,p.y-.008*vy,T,at,ph)-xc)/(.008*vy);
+      float dx=p.x-xc, d=abs(dx)/sqrt(1.+sl*sl);
+      float th=.07*(1.-.3*smoothstep(0.,TF,tau));
+      float cov=smoothstep(th+.02,th-.012,d)*smoothstep(ybot,ybot+.12,p.y)
+               *smoothstep(ytop+.08,ytop,p.y)*(1.-smoothstep(TF*.72,TF,tau));
+      float tw=.5+.5*sin(p.y*70.+dx*50.+fk);
+      vec3 yc=base*mix(1.18,.55,smoothstep(-th,th,dx))*(.9+.16*tw);
       outc=mix(outc,yc,cov); a=max(a,cov);
     }
   }

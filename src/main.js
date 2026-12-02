@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=e8b1e138';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=e8b1e138';
-import { WORLDS } from './worlds.js?v=e8b1e138';
-import { Sound } from './audio.js?v=e8b1e138';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=b6725439';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=b6725439';
+import { WORLDS } from './worlds.js?v=b6725439';
+import { Sound } from './audio.js?v=b6725439';
 
 THREE.ColorManagement.enabled = false;
 

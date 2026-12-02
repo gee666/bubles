@@ -1,18 +1,30 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=ffae3f61';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=ffae3f61';
-import { WORLDS } from './worlds.js?v=ffae3f61';
-import { Sound } from './audio.js?v=ffae3f61';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=c4862eef';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=c4862eef';
+import { WORLDS } from './worlds.js?v=c4862eef';
+import { Sound } from './audio.js?v=c4862eef';
 
 THREE.ColorManagement.enabled = false;
 
 // ------------------------------------------------------------- constants
 const TAU = Math.PI * 2;
-const COLS = 17, R = 0.5, RH = Math.sqrt(3) / 2, W = COLS + 0.5;
-const LOSE = 14, START_ROWS = 9, SPEED = 26, HIT = 0.84;
-const CX = W / 2, CY = -7.25, HH = 8.6, HW = 12.9;
-const LAUNCH = { x: CX, y: -(R + LOSE * RH + 1.15) };
+// On an upright phone the classic 17-wide board would be a thin band across a
+// tall screen. There the board is 11 wide with bigger orbs, and as many rows
+// deep as the screen has room for.
+const isPortrait = () => innerHeight > innerWidth * 1.15;
+const PORTRAIT = isPortrait();
+const COLS = PORTRAIT ? 11 : 17, R = 0.5, RH = Math.sqrt(3) / 2, W = COLS + 0.5;
+const NEED_W = W + 2.1;
+const LOSE = PORTRAIT ? Math.max(14, Math.min(19, Math.floor(((NEED_W * innerHeight) / innerWidth - 6.65 - R) / RH))) : 14;
+const START_ROWS = PORTRAIT ? 10 : 9, SPEED = 26, HIT = 0.84;
+const HH = 8.6, HW = 12.9;
+const LAUNCH = { x: W / 2, y: -(R + LOSE * RH + 1.15) };
 const GROUND = LAUNCH.y - 1.3;
+const NEED_H = 2.6 - (LAUNCH.y - 2.9);
+// CX, CY: middle of the board area, where the camera looks. SY: the height the
+// scenery is built around, tied to the floor so trees stand on it on any screen.
+const CX = W / 2, CY = (2.6 + LAUNCH.y - 2.9) / 2, SY = GROUND + 7.82;
+const FORM = Math.min(1, (W / 17.5) * 1.15);
 
 // Where the camera rests in each world. The rules never change, the seat does.
 const VIEWS = [
@@ -37,7 +49,8 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 renderer.setClearColor(0x0d0e14);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
-let aspect = 1, DREF = 60, viewShift = 0;
+let aspect = 1, DREF = 60, kx = 1;
+const viewShift = 0;
 
 const maskCv = mk(256, 256), maskCtx = maskCv.getContext('2d');
 maskCtx.fillStyle = '#000'; maskCtx.fillRect(0, 0, 256, 256);
@@ -48,7 +61,7 @@ const U = {
 
 function fitDist(fov) {
   const t = Math.tan((fov * Math.PI) / 360);
-  return Math.max(19.3 / 2 / t, 19.6 / 2 / (t * aspect));
+  return Math.max(NEED_H / 2 / t, NEED_W / 2 / (t * aspect));
 }
 
 const glowTex = new THREE.CanvasTexture(paintGlow(64));
@@ -97,8 +110,8 @@ function mixSky(a, b, k) {
   for (const [u, key] of [['uHor', 'hor'], ['uStars', 'stars'], ['uMoon', 'moon'], ['uMoonR', 'moonR'], ['uWater', 'water'], ['uMist', 'mist'], ['uRays', 'rays'], ['uMilky', 'milky'], ['uCloud', 'cloud'], ['uGlowAmt', 'glowAmt'], ['uAurora', 'aurora']]) {
     skyU[u].value = lerp(A[key], B[key], k);
   }
-  skyU.uMoonPos.value.set(lerp(A.moonPos[0], B.moonPos[0], k), lerp(A.moonPos[1], B.moonPos[1], k));
-  skyU.uGlowPos.value.set(lerp(A.glowPos[0], B.glowPos[0], k), lerp(A.glowPos[1], B.glowPos[1], k));
+  skyU.uMoonPos.value.set(lerp(A.moonPos[0], B.moonPos[0], k) * kx, lerp(A.moonPos[1], B.moonPos[1], k));
+  skyU.uGlowPos.value.set(lerp(A.glowPos[0], B.glowPos[0], k) * kx, lerp(A.glowPos[1], B.glowPos[1], k));
   for (const key of Object.keys(orbU.style)) orbU.style[key].value = lerp(a.orb[key], b.orb[key], k);
   const tr = lerp(a.tint[0], b.tint[0], k), tg = lerp(a.tint[1], b.tint[1], k), tb = lerp(a.tint[2], b.tint[2], k);
   for (const m of frameTinted) m.material.uniforms.uTint.value.set(tr, tg, tb);
@@ -137,7 +150,7 @@ class Stage {
   place(m) {
     const o = m.userData.spec, s = (DREF - o.z) / DREF, w = o.w * HW * s, h = (w * o.ch) / o.cw;
     m.scale.set(w * (o.tiles || 1), h, 1); m.userData.sy = h;
-    m.position.set(CX + o.x * HW * s, CY + o.y * HH * s + (o.off || 0) * s, o.z);
+    m.position.set(CX + o.x * kx * HW * s, SY + o.y * HH * s + (o.off || 0) * s, o.z);
     m.rotation.x = o.rx || 0;
   }
 
@@ -171,7 +184,7 @@ class Stage {
       ms.forEach((m, i) => {
         const ph = (t / o.period + i / o.n) % 1, sz = o.size * (0.6 + ph * 2.4) * HW * s;
         m.scale.set(sz, sz, 1);
-        m.position.set(CX + (o.x + Math.sin(ph * 5 + i) * o.drift * ph) * HW * s, CY + (o.y + o.rise * ph) * HH * s, o.z);
+        m.position.set(CX + (o.x * kx + Math.sin(ph * 5 + i) * o.drift * ph) * HW * s, SY + (o.y + o.rise * ph) * HH * s, o.z);
         m.material.opacity = o.alpha * Math.sin(ph * Math.PI) * this.fade;
       });
     });
@@ -186,7 +199,7 @@ class Stage {
         const p = ps[i], z = lerp(o.z0, o.z1, p[2]), s = (DREF - z) / DREF, tt = t * o.speed * p[4];
         const x = lerp(o.x0, o.x1, p[0]) + Math.sin(tt + p[3]) * 0.12 + Math.sin(tt * 0.37 + p[3] * 2) * 0.1;
         const y = lerp(o.y0, o.y1, p[1]) + Math.cos(tt * 0.8 + p[3]) * 0.08 + Math.sin(tt * 0.23 + p[3]) * 0.06;
-        m.position.set(CX + x * HW * s, CY + y * HH * s, z);
+        m.position.set(CX + x * kx * HW * s, SY + y * HH * s, z);
         m.scale.setScalar(o.size * (0.8 + 0.4 * p[4]));
         m.material.opacity = o.alpha * Math.max(0, Math.sin(t * (0.6 + p[4]) + p[3] * 3)) * this.fade;
       });
@@ -200,7 +213,7 @@ class Stage {
       ms.forEach((m, i) => {
         const ph = (t / o.period + i / 2) % 1, w = o.size * (0.3 + ph) * HW * s;
         m.scale.set(w, w * 0.22, 1);
-        m.position.set(CX + o.x * HW * s, CY + o.y * HH * s, o.z);
+        m.position.set(CX + o.x * kx * HW * s, SY + o.y * HH * s, o.z);
         m.material.opacity = 0.3 * (1 - ph) * Math.min(1, ph * 6) * this.fade;
       });
     });
@@ -498,7 +511,7 @@ function updateCamera(dt, t) {
   camera.translateX(pointer.sx * 0.35); camera.translateY(pointer.sy * 0.2);
   camera.rotateZ(rig.roll + Math.sin(t * 0.11) * 0.006);
   camera.updateMatrixWorld();
-  skyU.uPan.value.set(-Math.sin(yaw) * 1.3 + pointer.sx * 0.015, -pitch * 1.3 + pointer.sy * 0.01 + viewShift / 9.65);
+  skyU.uPan.value.set(-Math.sin(yaw) * 1.3 + pointer.sx * 0.015, -pitch * 1.3 + pointer.sy * 0.01 + (CY - SY) / 9.65);
 }
 
 // ---------------------------------------------------------------- input
@@ -751,7 +764,7 @@ function formation(type, i, n, t, out) {
     case 3: a = u * TAU * 3 + t * 1.1; rr = 5.5 + 2.4 * Math.cos(a * 2.5); x = Math.cos(a) * rr; y = Math.sin(a) * rr * 0.85; z = 3.4 * Math.sin(a * 2.5); break;
     default: a = ga + t * 1.2; rr = 7.5 + Math.sin(u * 40 + t * 2) * 1.2; x = Math.cos(a) * rr; z = Math.sin(a) * rr; y = Math.sin(a * 3 + t * 1.5) * 2.2 + (u - 0.5) * 3; break;
   }
-  out[0] = CX + x; out[1] = CY + y; out[2] = z;
+  out[0] = CX + x * FORM; out[1] = CY + y * FORM; out[2] = z * FORM;
 }
 
 // ----------------------------------------------------------------- loop
@@ -914,9 +927,10 @@ function resize() {
   const w = innerWidth, h = innerHeight, pr = Math.min(devicePixelRatio || 1, maxPR);
   renderer.setPixelRatio(pr); renderer.setSize(w, h, false);
   aspect = w / h; DREF = fitDist(30);
-  const hv = Math.max(9.65, 9.8 / aspect);
-  viewShift = Math.max(0, GROUND - 1.4 + hv - CY) * 0.82; skyU.uZoom.value = hv / 9.65;
-  goal.ty = rig.ty = CY + viewShift;
+  const hv = Math.max(NEED_H / 2, NEED_W / 2 / aspect);
+  skyU.uZoom.value = hv / 9.65; kx = clamp(((hv * aspect) / HW) * 1.1, 0.5, 1);
+  if (isPortrait() !== PORTRAIT && (G.state === 'title' || G.state === 'over')) { location.reload(); return; }
+  if (G.world && G.state !== 'busy') mixSky(G.world.def, G.world.def, 0);
   U.uRes.value.set(w * pr, h * pr); skyU.uAspect.value = aspect;
   if (G.world) G.world.stage.replace();
   if (G.pending) G.pending.stage.replace();

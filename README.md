@@ -4,6 +4,8 @@ A bubble shooter in five painted worlds. Play it at https://gee666.github.io/bub
 
 The rules are the ones from the old Bubble Shooter. The board is 17 orbs wide. Three or more of a colour pop for 10 points each, and anything left hanging falls for 20. Shots that pop nothing use up a firefly. When the fireflies run out, new rows come down from the ceiling and you get one firefly fewer next time. Clear a colour off the board and it stops appearing. Clear all six to win. Let the orbs reach the dashed line and you lose.
 
+On an upright phone the board is 11 orbs wide with bigger orbs, and up to 19 rows deep, so it fills the screen.
+
 What is different is how you watch it.
 
 - Every picture is drawn by code at run time. There are no image files in the repo. The sky and the orbs are fragment shaders, so they move all the time. The trees, roofs, reeds and animals are painted onto canvases with a small watercolour routine in `src/paint.js`, then swayed and animated in 3D.

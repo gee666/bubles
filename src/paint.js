@@ -232,22 +232,6 @@ export function paintGlow(S = 64, core = 0.12) {
   return cv;
 }
 
-export function paintPole(seed = 3) {
-  const W = 64, H = 1024, cv = mk(W, H), c = cv.getContext('2d'), P = new Painter(c, seed);
-  P.wash([[14, -20], [50, -20], [50, H + 20], [14, H + 20]], hsl(32, 16, 20), { layers: 10, alpha: 0.2, amt: 0.02 });
-  for (let i = 0; i < 9; i++) {
-    const x = P.r(18, 46);
-    P.stroke([[x, 0], [x + P.g() * 3, H / 2], [x + P.g() * 3, H]], 6, hsl(34 + P.g() * 8, 20, P.r(22, 44)), { alpha: 0.5, dry: 0.7 });
-  }
-  for (let y = P.r(60, 120); y < H; y += P.r(90, 190)) {
-    P.ink([[13, y + P.g() * 3], [32, y + 3], [51, y + P.g() * 3]], 2.4, 'rgb(22,16,12)', 0.8, false);
-    P.ink([[15, y + 5], [32, y + 8], [49, y + 5]], 1.2, hsl(38, 30, 58), 0.4, false);
-  }
-  P.ink([[14, 0], [14, H]], 1.6, 'rgb(22,16,12)', 0.7);
-  P.ink([[50, 0], [50, H]], 1.6, 'rgb(22,16,12)', 0.7);
-  return cv;
-}
-
 export function paintCradle() {
   const W = 320, H = 200, cv = mk(W, H), c = cv.getContext('2d'), P = new Painter(c, 9);
   // twig nest: a shallow bowl of crossing strokes
@@ -273,46 +257,76 @@ export function paintDash() {
 // tileable strips: every element is drawn three times, shifted by the width
 function tiled(c, W, fn) { for (const dx of [-W, 0, W]) { c.save(); c.translate(dx, 0); fn(); c.restore(); } }
 
-export function paintCanopy() {
-  const W = 2048, H = 512, cv = mk(W, H), c = cv.getContext('2d'), P = new Painter(c, 314);
-  const darks = [{ h: 168, s: 26, l: 9 }, { h: 152, s: 22, l: 13 }, { h: 188, s: 26, l: 12 }, { h: 124, s: 18, l: 15 }, { h: 205, s: 24, l: 16 }];
-  // a bough with a hedge of leaves on it, ragged above and below
-  for (let i = 0; i < 44; i++) {
-    const x = P.r(W), y = P.r(120, 215), rx = P.r(70, 170), ry = P.r(34, 70), col = P.col(darks[0], 8, 4, 2), pts = P.blob(x, y, rx, ry, 9, 0.3);
-    tiled(c, W, () => P.wash(pts, col, { layers: 5, alpha: 0.5, amt: 0.3 }));
+const LEAF_DARKS = [{ h: 168, s: 26, l: 10 }, { h: 152, s: 22, l: 14 }, { h: 188, s: 26, l: 13 }, { h: 124, s: 18, l: 16 }, { h: 205, s: 24, l: 17 }];
+const LEAF_WARM = [{ h: 40, s: 42, l: 36 }, { h: 14, s: 38, l: 32 }, { h: 80, s: 24, l: 28 }];
+
+// One clump of leaves on a few twigs. The game hangs many of these in 3D
+// above the board and turns each to face the camera.
+export function paintClump(seed = 1) {
+  const S = 256, cv = mk(S, S), c = cv.getContext('2d'), P = new Painter(c, 400 + seed * 17);
+  const cx = S / 2, cy = S * 0.4;
+  P.wash(P.blob(cx, cy + 10, 62, 50, 9, 0.3), P.col(LEAF_DARKS[0], 8, 4, 2), { layers: 6, alpha: 0.4, amt: 0.35 });
+  const tips = [];
+  for (let i = 0; i < 5; i++) {
+    const a = P.r(0.2, Math.PI - 0.2) + (P.rand() < 0.25 ? Math.PI : 0), l = P.r(40, 86);
+    const e = [cx + Math.cos(a) * l, cy + Math.sin(a) * l * 0.9];
+    P.ink([[cx + P.g() * 8, cy + P.g() * 8], [(cx + e[0]) / 2 + P.g() * 8, (cy + e[1]) / 2 + P.g() * 8], e], 2.2, 'rgb(14,18,16)', 0.95, false);
+    tips.push(e, [(cx + e[0]) / 2, (cy + e[1]) / 2], [cx, cy]);
   }
-  // twigs with pods and blossoms
-  for (let i = 0; i < 26; i++) {
-    const x = P.r(W), len = P.r(150, 380), sway = P.g() * 30;
-    const pts = [[x, 160], [x + sway * 0.4, 160 + len * 0.5], [x + sway, 160 + len]];
-    const pod = P.rand() < 0.55, bl = [];
-    for (let j = 0; j < 4; j++) bl.push([x + sway + P.g() * 12, 160 + len + P.g() * 10, P.r(2, 4.5)]);
-    const lv = [];
-    for (let j = 0; j < 5; j++) lv.push([P.r(0.3, 1), P.r(22, 40), P.r(6, 10), (P.rand() < 0.5 ? -1 : 1) * P.r(0.5, 1.2), P.col(P.pick(darks), 6, 4, 4)]);
-    tiled(c, W, () => {
-      P.ink(pts, 1.8, 'rgb(14,18,16)', 0.95, false);
-      for (const l of lv) P.leaf(x + sway * l[0] * l[0], 160 + len * l[0], l[1], l[2], l[3], l[4], 0.96);
-      if (pod) {
-        c.fillStyle = hsl(30, 32, 26); c.beginPath(); c.ellipse(x + sway, 160 + len + 9, 6, 11, sway * 0.01, 0, TAU); c.fill();
-        c.fillStyle = hsl(40, 40, 46); c.globalAlpha = 0.5; c.beginPath(); c.ellipse(x + sway - 2, 160 + len + 6, 2, 6, 0, 0, TAU); c.fill(); c.globalAlpha = 1;
-      } else for (const b of bl) { c.fillStyle = hsl(40, 30, 78, 0.85); c.beginPath(); c.arc(b[0], b[1], b[2], 0, TAU); c.fill(); }
-    });
-  }
-  const warm = [{ h: 40, s: 42, l: 36 }, { h: 14, s: 38, l: 32 }, { h: 80, s: 24, l: 28 }];
-  for (let i = 0; i < 620; i++) {
-    const t = i / 620, x = P.r(W), y = 120 + Math.pow(P.rand(), 1.6) * 250 + t * 30;
-    const len = P.r(44, 96), wid = len * P.r(0.2, 0.32), ang = P.g() * 0.9 + (y < 190 && P.rand() < 0.7 ? Math.PI : 0);
-    const k = P.rand() < 0.045 ? P.pick(warm) : P.pick(darks);
-    const fill = P.col({ h: k.h, s: k.s, l: k.l + t * 5 }, 6, 4, 3);
-    const vein = hsl(k.h, k.s, k.l + 18, 0.35);
-    tiled(c, W, () => {
-      P.leaf(x, y, len, wid, ang, fill, 0.97);
-      c.save(); c.translate(x, y); c.rotate(ang);
-      c.strokeStyle = vein; c.lineWidth = 1; c.beginPath(); c.moveTo(0, 4); c.quadraticCurveTo(wid * 0.15, len * 0.5, 0, len - 4); c.stroke();
-      c.restore();
-    });
+  for (let i = 0; i < 46; i++) {
+    const t = P.pick(tips), k = P.rand() < 0.06 ? P.pick(LEAF_WARM) : P.pick(LEAF_DARKS);
+    const x = t[0] + P.g() * 16, y = t[1] + P.g() * 14, len = P.r(34, 70), wid = len * P.r(0.2, 0.32);
+    const out = Math.atan2(y - cy, x - cx) - Math.PI / 2, ang = out * 0.5 + P.g() * 0.7;
+    P.leaf(x, y, len, wid, ang, P.col({ h: k.h, s: k.s, l: k.l + (i / 46) * 6 }, 6, 4, 3), 0.97);
+    c.save(); c.translate(x, y); c.rotate(ang);
+    c.strokeStyle = hsl(k.h, k.s, k.l + 18, 0.35); c.lineWidth = 1;
+    c.beginPath(); c.moveTo(0, 4); c.quadraticCurveTo(wid * 0.15, len * 0.5, 0, len - 4); c.stroke();
+    c.restore();
   }
   P.grain(0.35);
+  return cv;
+}
+
+// A hanging twig with a seed pod or a few pale blossoms at the end.
+export function paintVine(seed = 1) {
+  const W = 128, H = 512, cv = mk(W, H), c = cv.getContext('2d'), P = new Painter(c, 900 + seed * 31);
+  const sway = P.g() * 22, len = P.r(300, 470), x = W / 2;
+  P.ink([[x, 0], [x + sway * 0.4, len * 0.5], [x + sway, len]], 2, 'rgb(14,18,16)', 0.95, false);
+  for (let j = 0; j < 7; j++) {
+    const t = P.r(0.1, 1), k = P.pick(LEAF_DARKS);
+    P.leaf(x + sway * t * t, len * t, P.r(24, 44), P.r(6, 11), (P.rand() < 0.5 ? -1 : 1) * P.r(0.5, 1.2), P.col(k, 6, 4, 4), 0.96);
+  }
+  if (seed % 2) {
+    c.fillStyle = hsl(30, 32, 26); c.beginPath(); c.ellipse(x + sway, len + 10, 7, 12, sway * 0.01, 0, TAU); c.fill();
+    c.fillStyle = hsl(40, 40, 46, 0.5); c.beginPath(); c.ellipse(x + sway - 2, len + 7, 2, 6, 0, 0, TAU); c.fill();
+  } else for (let j = 0; j < 5; j++) { c.fillStyle = hsl(40, 30, 78, 0.85); c.beginPath(); c.arc(x + sway + P.g() * 12, len + P.g() * 10, P.r(2, 4.5), 0, TAU); c.fill(); }
+  return cv;
+}
+
+// Opaque bark that wraps round the boughs and poles, which are real 3D tubes.
+export function paintBark(along = false) {
+  const W = 128, H = 256, cv = mk(along ? H : W, along ? W : H), c = cv.getContext('2d'), P = new Painter(c, 61);
+  if (along) { c.translate(H, 0); c.rotate(Math.PI / 2); }
+  c.fillStyle = hsl(30, 18, 24); c.fillRect(0, 0, W, H);
+  for (let i = 0; i < 26; i++) {
+    const x = P.r(W);
+    P.stroke([[x, 0], [x + P.g() * 5, H / 2], [x + P.g() * 5, H]], P.r(4, 12), hsl(32 + P.g() * 8, 22, P.r(18, 48)), { alpha: 0.6, dry: 0.7 });
+  }
+  for (let y = P.r(20, 60); y < H; y += P.r(50, 110)) P.ink([[0, y + P.g() * 3], [W / 2, y + 3], [W, y + P.g() * 3]], 2.4, 'rgb(16,12,10)', 0.7, false);
+  return cv;
+}
+
+// Ground seen from above: grey dabs that the game tints per world.
+export function paintFloor() {
+  const S = 256, cv = mk(S, S), c = cv.getContext('2d'), P = new Painter(c, 55);
+  c.fillStyle = 'rgb(150,150,150)'; c.fillRect(0, 0, S, S);
+  c.lineCap = 'round';
+  for (let i = 0; i < 700; i++) {
+    const x = P.r(S), y = P.r(S), l = P.r(4, 14), a = -Math.PI / 2 + P.g() * 0.5, v = P.r(90, 235) | 0;
+    c.strokeStyle = 'rgba(' + v + ',' + v + ',' + v + ',.7)'; c.lineWidth = P.r(1, 2.6);
+    for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { c.beginPath(); c.moveTo(x + dx, y + dy); c.lineTo(x + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l); c.stroke(); }
+  }
+  P.grain(0.5);
   return cv;
 }
 

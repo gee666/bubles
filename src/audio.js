@@ -1,4 +1,4 @@
-// All sound is synthesised. A soft drone per world, plucked notes for pops.
+// All sound is synthesised: plucked notes for pops, tuned to a root per world.
 
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 27, 29, 31];
 
@@ -10,7 +10,7 @@ export class Sound {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = (this.ctx = new AC());
-    this.master = c.createGain(); this.master.gain.value = 0.8;
+    this.master = c.createGain(); this.master.gain.value = this.on ? 0.8 : 0;
     this.master.connect(c.destination);
     // a cheap room: two feedback delays
     this.wet = c.createGain(); this.wet.gain.value = 0.3;
@@ -21,19 +21,6 @@ export class Sound {
       this.wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(this.master);
     }
     this.bus = c.createGain(); this.bus.connect(this.master); this.bus.connect(this.wet);
-    // drone
-    this.drone = [];
-    this.droneGain = c.createGain(); this.droneGain.gain.value = 0;
-    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
-    this.droneGain.connect(lp); lp.connect(this.bus);
-    for (const [mul, det, type] of [[0.5, -4, 'sine'], [0.5, 5, 'triangle'], [0.75, 0, 'sine'], [1, 3, 'sine']]) {
-      const o = c.createOscillator(); o.type = type; o.detune.value = det;
-      o.frequency.value = this.root * mul; o.connect(this.droneGain); o.start();
-      this.drone.push([o, mul]);
-    }
-    const lfo = c.createOscillator(), lg = c.createGain();
-    lfo.frequency.value = 0.07; lg.gain.value = 120; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
-    this.droneGain.gain.linearRampToValueAtTime(0.11, c.currentTime + 4);
   }
 
   toggle() {
@@ -44,8 +31,6 @@ export class Sound {
 
   setRoot(hz) {
     this.root = hz;
-    if (!this.ctx) return;
-    for (const [o, mul] of this.drone) o.frequency.setTargetAtTime(hz * mul, this.ctx.currentTime, 1.2);
   }
 
   note(step, vol = 0.2, o = {}) {

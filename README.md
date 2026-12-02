@@ -18,6 +18,8 @@ No build step. Serve the folder with any static server and open `index.html`.
 
     python -m http.server 8000
 
+Before committing, run `node tools/stamp.mjs`. It puts a content hash on every module URL so browsers pick up new code without a hard reload.
+
 Add `?debug` to the URL for a few console helpers on `window.__dbg`.
 
 ## Files

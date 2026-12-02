@@ -22,8 +22,10 @@
   #bars::after { bottom: 0; transform: translateY(100%); }
   #bars.on::before, #bars.on::after { transform: none; }
 
-  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 18px; pointer-events: none; opacity: 0; transition: opacity .8s; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
-  #hud.on { opacity: 1; }
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 18px; pointer-events: none; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #hud .fade { opacity: 0; transition: opacity .8s; }
+  #hud.on .fade { opacity: 1; }
+  #hud:not(.on) #again { pointer-events: none; }
   #score { font-size: 44px; font-weight: 700; line-height: .9; }
   #best, #world { font-size: 20px; opacity: .7; }
   #hud .right { text-align: right; }
@@ -64,10 +66,10 @@
 <div id="bars"></div>
 
 <div id="hud">
-  <div><div id="score">0</div><div id="best">best 0</div></div>
+  <div class="fade"><div id="score">0</div><div id="best">best 0</div></div>
   <div class="right">
-    <div><button id="snd" title="Sound">&#9834;</button><button id="again" title="Start over">&#8634;</button></div>
-    <div id="world"></div>
+    <div><button id="snd" title="Sound">&#9834;</button><button id="again" class="fade" title="Start over">&#8634;</button></div>
+    <div id="world" class="fade"></div>
   </div>
 </div>
 
@@ -87,6 +89,6 @@
   <button id="replay">Play again</button>
 </div>
 
-<script type="module" src="src/main.js"></script>
+<script type="module" src="src/main.js?v=ffae3f61"></script>
 </body>
 </html>

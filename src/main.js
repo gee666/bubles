@@ -1,8 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintCanopy, paintGrass, paintCradle, paintPole, paintDash, paintSplat, paintGlow } from './paint.js';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js';
-import { WORLDS } from './worlds.js';
-import { Sound } from './audio.js';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=ffae3f61';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS } from './shaders.js?v=ffae3f61';
+import { WORLDS } from './worlds.js?v=ffae3f61';
+import { Sound } from './audio.js?v=ffae3f61';
 
 THREE.ColorManagement.enabled = false;
 
@@ -100,7 +100,10 @@ function mixSky(a, b, k) {
   skyU.uMoonPos.value.set(lerp(A.moonPos[0], B.moonPos[0], k), lerp(A.moonPos[1], B.moonPos[1], k));
   skyU.uGlowPos.value.set(lerp(A.glowPos[0], B.glowPos[0], k), lerp(A.glowPos[1], B.glowPos[1], k));
   for (const key of Object.keys(orbU.style)) orbU.style[key].value = lerp(a.orb[key], b.orb[key], k);
-  for (const m of frameTinted) m.material.uniforms.uTint.value.set(lerp(a.tint[0], b.tint[0], k), lerp(a.tint[1], b.tint[1], k), lerp(a.tint[2], b.tint[2], k));
+  const tr = lerp(a.tint[0], b.tint[0], k), tg = lerp(a.tint[1], b.tint[1], k), tb = lerp(a.tint[2], b.tint[2], k);
+  for (const m of frameTinted) m.material.uniforms.uTint.value.set(tr, tg, tb);
+  for (const m of barkMats) m.color.setRGB(tr * 0.85, tg * 0.85, tb * 0.85);
+  for (const m of groundMats) m.color.setRGB(lerp(A.low[0], B.low[0], k) * 1.5, lerp(A.low[1], B.low[1], k) * 1.5, lerp(A.low[2], B.low[2], k) * 1.5);
 }
 
 // ---------------------------------------------------------------- stage
@@ -283,17 +286,61 @@ function frameMesh(cv, anchor, o, tiles = 1) {
   frame.add(m);
   return m;
 }
-const canopy = frameMesh(paintCanopy(), 'top', { sway: 0.16, speed: 0.8, flip: 1 }, 2);
-canopy.scale.set(46, 5.75, 1); canopy.position.set(CX, 5.0, -0.3); canopy.renderOrder = 200;
-const grassF = frameMesh(paintGrass(), 'bottom', { sway: 0.22, speed: 1.2 }, 2);
-grassF.scale.set(50, 4.7, 1); grassF.position.set(CX, GROUND - 3.3, 2.5); grassF.renderOrder = 400;
-// a dark lid above the canopy and dark earth under the grass, for tall screens
+// The roof over the board is a real thicket: leaf clumps hung at many depths,
+// each turned to face the camera, on two boughs that are proper 3D tubes.
+const clumps = [];
+{
+  const leafTex = [1, 2, 3, 4, 5, 6].map((s) => { const t = new THREE.CanvasTexture(paintClump(s)); t.anisotropy = 4; return t; });
+  const vineTex = [1, 2, 3, 4].map((s) => new THREE.CanvasTexture(paintVine(s)));
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < 170; i++) {
+    const z = rnd(-3.4, 2.6), front = z > 0.35, size = rnd(1.9, 3.4);
+    const m = new THREE.Mesh(GEO.center, flatMat(leafTex[i % 6], { sway: 0.07, speed: rnd(0.6, 1.1), flip: 1 }));
+    m.position.set(rnd(-10, W + 10), rnd(1.5, 3.4) + (front ? 1.0 : 0) + Math.abs(z) * 0.12, z);
+    m.scale.set(size * (Math.random() < 0.5 ? -1 : 1), size, 1);
+    m.userData.rot = rnd(-0.6, 0.6); m.renderOrder = front ? 330 + z : 196 + z;
+    frame.add(m); clumps.push(m); frameTinted.push(m);
+  }
+  for (let i = 0; i < 12; i++) {
+    const m = new THREE.Mesh(GEO.top, flatMat(vineTex[i % 4], { sway: 0.12, speed: rnd(0.7, 1.2), flip: 1 }));
+    m.position.set(rnd(-4, W + 4), rnd(1.8, 2.6), rnd(-2.6, -0.4));
+    m.scale.set(0.8, 3.2, 1); m.userData.rot = 0; m.renderOrder = 195 + m.position.z;
+    frame.add(m); clumps.push(m); frameTinted.push(m);
+  }
+}
+const barkMats = [];
+function barkMat(along, rx, ry) {
+  const t = new THREE.CanvasTexture(paintBark(along)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+  const mat = new THREE.MeshBasicMaterial({ map: t, depthTest: false, depthWrite: false });
+  barkMats.push(mat); return mat;
+}
+for (const [y, z, r, order] of [[2.5, -0.5, 0.22, 199.6], [3.1, -2.3, 0.17, 193.5], [3.5, 1.4, 0.15, 329]]) {
+  const pts = [];
+  for (let x = -14; x <= W + 14; x += 3) pts.push(new THREE.Vector3(x, y + Math.sin(x * 0.7 + z) * 0.22, z + Math.sin(x * 0.4 + y) * 0.3));
+  const bough = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, r, 8), barkMat(true, 14, 1));
+  bough.renderOrder = order; frame.add(bough);
+}
+const grassF = frameMesh(paintGrass(), 'bottom', { sway: 0.22, speed: 1.2 }, 8);
+grassF.scale.set(200, 4.7, 1); grassF.position.set(CX, GROUND - 3.3, 2.5); grassF.renderOrder = 400;
 const plain = (rgb) => { const cv = mk(4, 4), c = cv.getContext('2d'); c.fillStyle = rgb; c.fillRect(0, 0, 4, 4); return cv; };
-const earth = frameMesh(plain('rgb(8,14,13)'), 'top', {}); earth.scale.set(50, 40, 1); earth.position.set(CX, GROUND - 3.25, 2.5); earth.renderOrder = 400;
-frameTinted.push(canopy, grassF, earth);
-const poleCv = paintPole();
+const earth = frameMesh(plain('rgb(8,14,13)'), 'top', {}); earth.scale.set(400, 60, 1); earth.position.set(CX, GROUND - 3.25, 2.5); earth.renderOrder = 400;
+frameTinted.push(grassF, earth);
 for (const x of [-0.26, W + 0.26]) {
-  const p = frameMesh(poleCv, 'top', {}); p.scale.set(0.62, 19.5, 1); p.position.set(x, 3.2, -0.1); p.renderOrder = 201; frameTinted.push(p);
+  const p = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 20.5, 10), barkMat(false, 1, 7));
+  p.position.set(x, 2.6 - 10.25, -0.1); p.renderOrder = 201; frame.add(p);
+}
+// The floor. A flat sheet of dark ground running back from the grass, cut into
+// thin strips so each one can be drawn between the scenery layers it sits among.
+const groundMats = [];
+{
+  const ft = new THREE.CanvasTexture(paintFloor()); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.anisotropy = 8;
+  for (let z = -18; z < 3; z++) {
+    const g = new THREE.PlaneGeometry(400, 1); g.rotateX(-Math.PI / 2);
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { uv.setX(i, uv.getX(i) * 110); uv.setY(i, (z + 1 - uv.getY(i)) * 0.28); }
+    const mat = new THREE.MeshBasicMaterial({ map: ft, color: 0x080e0d, transparent: true, opacity: clamp((z + 18) / 7, 0, 1), depthTest: false, depthWrite: false });
+    const s = new THREE.Mesh(g, mat); s.position.set(CX, GROUND - 2.35, z + 0.5); s.renderOrder = 100 + z + 0.5;
+    scene.add(s); groundMats.push(mat);
+  }
 }
 const dash = frameMesh(paintDash(), 'center', { paint: 0 }); dash.scale.set(W, 0.5, 1); dash.position.set(CX, -(R + LOSE * RH) + 0.02, -0.05); dash.renderOrder = 202;
 dash.material.uniforms.uOpacity.value = 0.45;
@@ -857,6 +904,7 @@ function draw(t, rdt) {
     m.scale.setScalar(0.75 + 0.2 * Math.sin(t * 5 + d.ph));
     m.material.opacity = d.a * (0.7 + 0.3 * Math.sin(t * 3.1 + d.ph));
   });
+  for (const m of clumps) { m.quaternion.copy(camera.quaternion); if (m.userData.rot) m.rotateZ(m.userData.rot); }
   renderer.render(scene, camera);
 }
 

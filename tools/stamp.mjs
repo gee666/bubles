@@ -1,5 +1,7 @@
 // Stamps a content hash onto every local module URL so browsers fetch new code
-// without a hard reload. Run before each commit:  node tools/stamp.mjs
+// without a hard reload, and writes the same hash to version.json. An open page
+// compares its own hash with that file and reloads when a newer one is deployed.
+// Run before each commit:  node tools/stamp.mjs
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 
@@ -11,4 +13,5 @@ const v = createHash('sha1').update(html + files.map((f) => src[f]).join('')).di
 
 for (const f of files) writeFileSync(f, src[f].replace(/(from '\.\/[\w-]+\.js)'/g, `$1?v=${v}'`));
 writeFileSync('index.html', html.replace('src="src/main.js"', `src="src/main.js?v=${v}"`));
+writeFileSync('version.json', JSON.stringify({ v }) + '\n');
 console.log('stamped', v);

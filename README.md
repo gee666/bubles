@@ -2,11 +2,15 @@
 
 A bubble shooter in five painted worlds. Play it at https://gee666.github.io/bubles/
 
-The rules are the ones from the old Bubble Shooter. The board is 17 orbs wide. Three or more of a colour pop for 10 points each, and anything left hanging falls for 20. Shots that pop nothing use up a firefly. When the fireflies run out, new rows come down from the ceiling and you get one firefly fewer next time. Clear a colour off the board and it stops appearing. Clear all six to win. Let the orbs reach the dashed line and you lose.
+The rules are the ones from the old Bubble Shooter. The board is 17 orbs wide. Three or more of a colour pop, and anything left hanging falls. Shots that pop nothing use up a firefly. When the fireflies run out, new rows come down from the ceiling and you get one firefly fewer next time. Clear a colour off the board and it stops appearing. Clear all six to win. Let the orbs reach the dashed line and you lose.
 
 On an upright phone the board is 11 orbs wide with bigger orbs, and up to 19 rows deep, so it fills the screen.
 
-You can fire again as soon as a shot has landed. The orbs it matched go on unravelling and falling while the next one flies.
+The score runs backwards. You start with 1,000,000 points. Every popped orb costs 10 and every fallen one costs 20. Only a cleared board counts, and what is left of the million is your score. The browser keeps your cleared boards, and the corner of the screen shows your best and how far ahead of it you still are.
+
+You can fire again as soon as a shot has landed. The orbs it matched go on unravelling and falling while the next one flies, and so do new rows sliding down from the ceiling.
+
+When the last orb is gone, threads in all six colours come up out of the grass and wind themselves into one ball of yarn. Start the next game and it unwinds through the top of the picture.
 
 What is different is how you watch it.
 
@@ -23,7 +27,7 @@ No build step. Serve the folder with any static server and open `index.html`.
 
     python -m http.server 8000
 
-Before committing, run `node tools/stamp.mjs`. It puts a content hash on every module URL so browsers pick up new code without a hard reload.
+Before committing, run `node tools/stamp.mjs`. It puts a content hash on every module URL and writes the same hash to `version.json`. An open page fetches that file past the cache when you come back to it. If the hash is newer it reloads itself, or during a game it shows a note you can tap.
 
 Add `?debug` to the URL for a few console helpers on `window.__dbg`.
 
@@ -34,5 +38,6 @@ Add `?debug` to the URL for a few console helpers on `window.__dbg`.
 - `src/worlds.js` describes the five worlds and paints their scenery.
 - `src/paint.js` is the brush kit.
 - `src/yarn.js` is the thread that comes off an unravelling orb.
+- `src/finale.js` is the ball of yarn at the end of a won game.
 - `src/audio.js` synthesises all sound with Web Audio.
 - `vendor/three.module.min.js` is three.js r160.

@@ -82,6 +82,12 @@ export class Sound {
     this.noise(3.2, 200, 3000, 0.12, 0.6);
     [0, 2, 4, 5, 7, 9, 11].forEach((s, i) => this.note(s, 0.11, { delay: 0.25 + i * 0.22, len: 1.8 }));
   }
-  win() { [0, 2, 4, 7, 9, 11, 13].forEach((s, i) => this.note(s, 0.16, { delay: i * 0.16, len: 2.4 })); }
+  // a slow climb while the threads come up and wind, then a chord once the ball is whole
+  win() {
+    this.noise(6, 140, 2400, 0.06, 0.5);
+    [0, 2, 4, 5, 7, 8, 9, 11, 12, 13].forEach((s, i) => this.note(s, 0.1, { delay: 1 + i * 0.44, len: 2.6, type: 'sine' }));
+    [0, 4, 7, 11].forEach((s) => this.note(s, 0.13, { delay: 5.7, len: 4.5 }));
+  }
+  unwind() { this.noise(1.8, 400, 3200, 0.08, 0.7); }
   lose() { [7, 5, 4, 2, 0].forEach((s, i) => this.note(s, 0.15, { delay: i * 0.28, len: 2, oct: 0.5, type: 'sine' })); }
 }

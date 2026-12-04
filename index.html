@@ -27,7 +27,11 @@
   #hud.on .fade { opacity: 1; }
   #hud:not(.on) #again { pointer-events: none; }
   #score { font-size: 44px; font-weight: 700; line-height: .9; }
-  #best, #world { font-size: 20px; opacity: .7; }
+  #best, #gap, #world { font-size: 20px; opacity: .7; line-height: 1.05; }
+  #gap.behind { opacity: .45; }
+  /* shown during a game when a newer deployment is out; outside a game the page just reloads */
+  #upd { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; font-size: 20px; padding: 3px 16px 5px; color: #1a1620; background: #eadfc6; border-radius: 18px; cursor: pointer; box-shadow: 0 3px 14px rgba(0,0,0,.5); white-space: nowrap; }
+  #upd.on { display: block; }
   #hud .right { text-align: right; }
   #hud button { pointer-events: auto; font: inherit; font-size: 26px; color: inherit; background: rgba(20,18,26,.35); border: 1.5px solid rgba(234,223,198,.45); border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; width: 42px; height: 42px; margin-left: 8px; cursor: pointer; }
   #hud button:hover { background: rgba(234,223,198,.16); }
@@ -66,7 +70,7 @@
   @media (max-width: 560px) {
     #hud { padding: 8px 10px; }
     #score { font-size: 34px; }
-    #best, #world { font-size: 16px; }
+    #best, #gap, #world { font-size: 16px; }
     #hud button { width: 38px; height: 38px; font-size: 22px; }
     .panel.low { padding-bottom: 12vh; }
   }
@@ -80,7 +84,7 @@
 <div id="bars"></div>
 
 <div id="hud">
-  <div class="fade"><div id="score">0</div><div id="best">best 0</div></div>
+  <div class="fade"><div id="score">1,000,000</div><div id="best"></div><div id="gap"></div></div>
   <div class="right">
     <div><button id="wbtn" class="fade" title="Worlds"></button><button id="snd" title="Sound">&#9834;</button><button id="again" class="fade" title="Start over">&#8634;</button></div>
     <div id="world" class="fade"></div>
@@ -93,7 +97,7 @@
 <div id="title" class="panel low on">
   <h1>Bubles</h1>
   <p>A bubble shooter in five painted worlds.</p>
-  <p class="dim">Aim and click. Three of a colour pop, and whatever hung from them falls.<br>The round bubbles take you to another world whenever you like.</p>
+  <p class="dim">Aim and click. Three of a colour pop, and whatever hung from them falls.<br>You start with a million points and every orb costs some. Clear the board with as much left as you can.<br>The round bubbles take you to another world whenever you like.</p>
   <button id="begin">Begin</button>
 </div>
 
@@ -104,6 +108,42 @@
   <button id="replay">Play again</button>
 </div>
 
-<script type="module" src="src/main.js?v=bfa41263"></script>
+<div id="upd">A newer version is out. Tap to load it.</div>
+
+<script type="module" src="src/main.js?v=3bec0ae2"></script>
+<script>
+// Loads the new game after a deployment. tools/stamp.mjs writes the same hash
+// into the module URL above and into version.json. The page asks for
+// version.json past every cache when it is opened or brought back to the front,
+// and if the hash there is not its own it loads itself again under a new URL,
+// which no cache has a copy of. During a game it only offers to.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mine = (/[?&]v=([0-9a-f]+)/.exec(document.querySelector('script[type=module]').src) || [])[1], next = null;
+  var q = new URLSearchParams(location.search), came = q.get('v');
+  if (came) {
+    // we were sent here for a version and did not get it: do not try that one again
+    if (came !== mine) try { sessionStorage.setItem('bubles.failed', came); } catch (e) {}
+    q.delete('v'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  function go() {
+    try { if (sessionStorage.getItem('bubles.failed') === next) return; } catch (e) {}
+    var p = new URLSearchParams(location.search); p.set('v', next);
+    location.replace(location.pathname + '?' + p + location.hash);
+  }
+  function check() {
+    if (!mine || document.hidden) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === mine) return;
+      next = j.v;
+      if ($('hud').classList.contains('on') && !$('end').classList.contains('on')) $('upd').classList.add('on'); else go();
+    }).catch(function () {});
+  }
+  $('upd').onclick = go;
+  addEventListener('pageshow', check);
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 5 * 60 * 1000);
+})();
+</script>
 </body>
 </html>

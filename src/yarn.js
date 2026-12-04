@@ -3,7 +3,7 @@
 // ground in loops until it fades.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { KNIT } from './shaders.js?v=bfa41263';
+import { KNIT } from './shaders.js?v=3bec0ae2';
 
 const MAXT = 44, NP = 46, HALF = 0.05;
 const LINGER = 7, FADE = 1.6;
@@ -62,7 +62,7 @@ export function makeYarn({ scene, camera, palette, groundY, minX, maxX, uGrey })
     const o = pop.orb, c = palette[o.color], ph = Math.random() * 6.28;
     const lay = (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.9);
     const landX = clamp(o.x + (Math.random() - 0.5) * 0.9, minX + 0.9, maxX - 0.9);
-    Object.assign(th, { on: true, pop, n: 0, age: 0, rest: 0, down: false, alpha: 1, r: c.x, g: c.y, b: c.z, z: 0.1 + Math.random() * 0.12, ph, landX, x0: o.x });
+    Object.assign(th, { on: true, pop, n: 0, age: 0, rest: 0, down: false, alpha: 1, r: c.x, g: c.y, b: c.z, z: 0.1 + Math.random() * 0.12, ph, landX, x0: o.x, up: false });
     for (let i = 0; i < NP; i++) {
       th.tx[i] = landX + Math.sin(i * 0.38 + ph) * 0.4 + (i / NP - 0.5) * lay;
       th.gy[i] = groundY + 0.05 + 0.3 * (0.5 + 0.5 * Math.cos(i * 0.76 + ph * 2));
@@ -86,6 +86,18 @@ export function makeYarn({ scene, camera, palette, groundY, minX, maxX, uGrey })
         else { front(T, th.pop.orb); th.px[th.n - 1] = fp[0]; th.py[th.n - 1] = fp[1]; }
       }
       const free = th.pop ? th.n - 1 : th.n;
+      if (th.up) {
+        // the game is won: the thread is drawn up off the grass, far end first, and away
+        for (let i = 0; i < free; i++) {
+          th.st[i] = 0;
+          th.vy[i] += (2.5 + (7 * i) / NP) * dt; th.vy[i] *= 1 - Math.min(1, 0.5 * dt);
+          th.vx[i] += Math.sin(th.py[i] * 0.9 + time * 1.7 + th.ph) * 2.2 * dt; th.vx[i] *= 1 - Math.min(1, 1.2 * dt);
+          th.px[i] += th.vx[i] * dt; th.py[i] += th.vy[i] * dt;
+        }
+        th.alpha = 1 - clamp((th.age - 3) / 1.4, 0, 1);
+        if (th.alpha <= 0) th.on = false;
+        continue;
+      }
       let down = !th.pop;
       for (let i = 0; i < free; i++) {
         if (th.st[i]) {
@@ -146,6 +158,7 @@ export function makeYarn({ scene, camera, palette, groundY, minX, maxX, uGrey })
   }
 
   function clear() { for (const th of threads) th.on = false; }
+  function rise() { for (const th of threads) if (th.on) { th.up = true; th.age = 0; } }
 
-  return { spawn, update, build, clear, threads };
+  return { spawn, update, build, clear, rise, threads };
 }

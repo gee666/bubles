@@ -1,9 +1,10 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=bfa41263';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=bfa41263';
-import { makeYarn } from './yarn.js?v=bfa41263';
-import { WORLDS } from './worlds.js?v=bfa41263';
-import { Sound } from './audio.js?v=bfa41263';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=3bec0ae2';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=3bec0ae2';
+import { makeYarn } from './yarn.js?v=3bec0ae2';
+import { makeFinale } from './finale.js?v=3bec0ae2';
+import { WORLDS } from './worlds.js?v=3bec0ae2';
+import { Sound } from './audio.js?v=3bec0ae2';
 
 THREE.ColorManagement.enabled = false;
 
@@ -398,8 +399,15 @@ function stain(x, y, z, r) { stains.push({ r, t: 0 }); }
 
 // ----------------------------------------------------------- game state
 const sound = new Sound();
+// You start with a million and every pop and drop is paid for out of it. Only a
+// cleared board counts, and what is left of the million is the score.
+const START = 1000000;
+const fmt = (n) => n.toLocaleString('en-US');
+// every cleared board so far, best first: { s: points left, n: shots, t: when }
+let wins = [];
+try { wins = (JSON.parse(localStorage.getItem('bubles.wins')) || []).filter((w) => w && w.s > 0); } catch (e) { /* no storage, or nothing kept yet */ }
 const G = {
-  state: 'title', rows: [], topShift: 0, score: 0, best: +(localStorage.getItem('bubles.best') || 0),
+  state: 'title', rows: [], topShift: 0, score: START, rise: 0,
   misses: 5, missCap: 5, cur: null, next: null, shot: null, popping: [], fallers: [], gone: new Set(),
   world: null, pending: null, swirl: { k: 1, type: 0, t: 0 }, timeScale: 1, shots: 0,
   wantWorld: null, queued: false,
@@ -411,6 +419,7 @@ let bigTok = 0;
 // The thread that comes off an unravelling orb falls to here.
 const YARN_Y = GROUND + 0.5;
 const yarn = makeYarn({ scene, camera, palette: palRGB, groundY: YARN_Y, minX: 0.2, maxX: W - 0.2, uGrey: orbU.uGrey });
+const finale = makeFinale({ scene, camera, palette: palRGB, glowTex, cx: CX, cy: CY + 2.6, radius: Math.min(3.1, W * 0.19), groundY: GROUND - 1.2, minX: 0, maxX: W });
 
 const shiftOf = (r) => (G.topShift + r) & 1;
 const cellX = (r, c) => R + c + (shiftOf(r) ? 0.5 : 0);
@@ -558,13 +567,15 @@ addEventListener('orientationchange', () => setTimeout(resize, 200));
 addEventListener('keydown', (e) => { if (e.key === 'm') toggleSound(); });
 
 // ------------------------------------------------------------------ hud
-function setScore(add, x, y, z) {
-  G.score += add; $('score').textContent = G.score;
-  if (G.score > G.best) { G.best = G.score; localStorage.setItem('bubles.best', G.best); }
-  $('best').textContent = 'best ' + G.best;
-  if (add && x !== undefined) {
+function setScore(cost, x, y, z) {
+  G.score -= cost; $('score').textContent = fmt(G.score);
+  const best = wins.length ? wins[0].s : null, gap = G.score - best;
+  $('best').textContent = best === null ? 'no cleared board yet' : 'best ' + fmt(best);
+  $('gap').textContent = best === null ? '' : gap >= 0 ? fmt(gap) + ' to spare' : fmt(-gap) + ' behind';
+  $('gap').classList.toggle('behind', best !== null && gap < 0);
+  if (cost && x !== undefined) {
     const [u, v] = toScreen(x, y, z || 0), d = document.createElement('div');
-    d.className = 'float'; d.textContent = '+' + add;
+    d.className = 'float'; d.textContent = '\u2212' + cost;
     d.style.left = clamp(u, 0.08, 0.92) * 100 + '%'; d.style.top = clamp(1 - v, 0.1, 0.9) * 100 + '%';
     document.body.append(d); setTimeout(() => d.remove(), 1300);
   }
@@ -608,7 +619,7 @@ async function pickWorld(i) {
 }
 $('again').onclick = () => { if (G.state === 'play') newGame(); };
 $('begin').onclick = () => { sound.start(); $('title').classList.remove('on'); newGame(); };
-$('replay').onclick = () => { $('end').classList.remove('on'); newGame(); };
+$('replay').onclick = () => { if (G.state !== 'over') return; $('end').classList.remove('on'); newGame(); };
 
 // ----------------------------------------------------------------- game
 function loadNext(first) {
@@ -624,9 +635,12 @@ function loadNext(first) {
 async function newGame() {
   G.state = 'busy';
   G.rows = []; G.topShift = 0; G.popping = []; G.fallers = []; G.shot = null; G.cur = G.next = null;
-  G.score = 0; G.misses = G.missCap = 5; G.gone = new Set(); G.shots = 0;
+  G.score = START; G.rise = 0; G.misses = G.missCap = 5; G.gone = new Set(); G.shots = 0;
   G.wantWorld = null; G.queued = false; G.timeScale = 1; bigTok++;
   yarn.clear();
+  // after a win: the ball of yarn unwinds and its threads leave through the top
+  if (finale.state.phase !== 'off') { finale.release(); sound.unwind(); }
+  { const o0 = orbit; if (o0) tween(1.6, (k) => { orbit = o0 * (1 - ease(k)); }, true); }
   setScore(0); orbU.uGrey.value = 0;
   for (let r = 0; r < START_ROWS; r++) G.rows.push(Array.from({ length: COLS }, () => newOrb((Math.random() * 6) | 0)));
   G.swirl.k = 1; G.swirl.type = G.world.def.form;
@@ -664,7 +678,7 @@ async function fire() {
   const [r, c] = sim.cell;
   while (G.rows.length <= r) G.rows.push(new Array(COLS).fill(null));
   G.rows[r][c] = orb;
-  orb.ox = orb.x - tx; orb.oy = orb.y - ty; orb.st = 0; orb.dry = 3.5; orb.scale = 1;
+  orb.ox = orb.x - tx; orb.oy = orb.y - ty - G.rise; orb.st = 0; orb.dry = 3.5; orb.scale = 1;
   const last = sim.path[sim.path.length - 1], prev = sim.path[sim.path.length - 2];
   const l = Math.hypot(last[0] - prev[0], last[1] - prev[1]) || 1, ix = (last[0] - prev[0]) / l, iy = (last[1] - prev[1]) / l;
   eachOrb((b, br, bc) => {
@@ -678,7 +692,7 @@ async function fire() {
     const col = orb.color;
     out.group.forEach(([pr, pc], i) => {
       const b = G.rows[pr][pc]; G.rows[pr][pc] = null;
-      b.x = cellX(pr, pc) + b.ox; b.y = cellY(pr) + b.oy;
+      b.x = cellX(pr, pc) + b.ox; b.y = cellY(pr) + b.oy + G.rise;
       G.popping.push({ orb: b, t: -i * 0.055, i, col });
     });
     setScore(out.group.length * 10, tx, ty);
@@ -693,20 +707,19 @@ async function fire() {
   } else {
     G.misses--; sound.miss();
     if (G.misses <= 0) {
-      await wait(0.25);
-      await descend(Math.max(1, G.gone.size));
+      descend(Math.max(1, G.gone.size));
       G.missCap = G.missCap > 1 ? G.missCap - 1 : 5; G.misses = G.missCap;
     }
   }
   await endTurn();
 }
 
-// Orbs that have lost their hold drop off the board, 20 points each.
+// Orbs that have lost their hold drop off the board, at 20 points each.
 function letFall(drops, tx, delay = 0) {
   let sx = 0, sy = 0;
   drops.forEach(([dr, dc], i) => {
     const b = G.rows[dr][dc]; G.rows[dr][dc] = null;
-    b.x = cellX(dr, dc) + b.ox; b.y = cellY(dr) + b.oy; sx += b.x; sy += b.y;
+    b.x = cellX(dr, dc) + b.ox; b.y = cellY(dr) + b.oy + G.rise; sx += b.x; sy += b.y;
     G.fallers.push({ orb: b, vx: (Math.random() - 0.5) * 4 + (b.x - tx) * 0.5, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.3) * 9, t: -delay - i * 0.02, i });
   });
   setScore(drops.length * 20, sx / drops.length, sy / drops.length - 1);
@@ -731,21 +744,24 @@ async function endTurn() {
   if (G.queued) { G.queued = false; updateAim(); fire(); }
 }
 
-async function descend(n) {
+// New rows come down from the ceiling. The grid takes them at once, so the next
+// shot can be aimed and fired straight away. Only the picture lags: G.rise is
+// how far the board is still drawn above its place, and it runs down to zero.
+const ROW_TIME = 0.5;
+function descend(n) {
+  const tok = ++bigTok; G.timeScale = 1;
   // look up at the ceiling from below while it comes down
   cam({ pitch: homeView().pitch - 0.16, dolly: 1.03, ty: CY + viewShift + 0.8 }, 1.4);
-  await wait(0.35, true);
-  for (let i = 0; i < n; i++) {
+  let added = 0;
+  for (let i = 0; i < n && G.rows.length <= LOSE; i++) {
     const cols = present();
     const row = Array.from({ length: COLS }, () => { const o = newOrb(cols[(Math.random() * cols.length) | 0]); o.wet = 1; o.dry = 2.2; return o; });
-    G.rows.unshift(row); G.topShift ^= 1;
-    sound.descend();
-    eachOrb((b, r) => { b.oy += RH; if (r) b.vy -= Math.random() * 2; });
-    await wait(0.5);
-    if (G.rows.length > LOSE) break;
+    G.rows.unshift(row); G.topShift ^= 1; added++;
+    wait(i * ROW_TIME, true).then(() => { if (tok === bigTok) sound.descend(); });
   }
-  cam(null, 0.8);
-  await wait(0.2, true);
+  G.rise += added * RH;
+  eachOrb((b, r) => { if (r >= added) b.vy -= Math.random() * 2; });
+  wait(0.35 + added * ROW_TIME, true).then(() => { if (tok === bigTok && G.state !== 'over') cam(null, 0.8); });
 }
 
 async function changeWorld(toI) {
@@ -791,31 +807,44 @@ async function changeWorld(toI) {
 async function finish(won) {
   G.state = 'over'; G.timeScale = 1;
   if (won) {
+    const old = wins.length ? wins[0].s : null, mine = { s: G.score, n: G.shots, t: Date.now() };
+    wins.push(mine); wins.sort((a, b) => b.s - a.s); wins.length = Math.min(wins.length, 30);
+    try { localStorage.setItem('bubles.wins', JSON.stringify(wins)); } catch (e) { /* private mode */ }
+    const place = wins.indexOf(mine) + 1;
+    $('endTitle').textContent = 'Every orb is gone';
+    $('endText').textContent = fmt(G.score) + ' of your million left, after ' + G.shots + ' shots.';
+    $('endBest').textContent = old === null ? 'Your first cleared board. That is the number to beat.'
+      : G.score > old ? 'A new best, ' + fmt(G.score - old) + ' more than the old one.'
+      : 'Your best is ' + fmt(old) + '.' + (place > 0 ? ' This one comes in at number ' + place + ' of ' + wins.length + '.' : '');
     sound.win(); bars(true);
-    cam({ dolly: 1.2, fov: 40, pitch: -0.1 }, 0.8);
+    { const n = G.next; G.next = null; if (n) { G.cur = n; tween(0.4, (k) => { n.scale = 0.7 * (1 - k); }).then(() => { if (G.cur === n) G.cur = null; }); } }
+    seat = SEATS[(seatI = 0)];
+    cam({ dolly: 1.1, fov: 34, pitch: -0.07, ty: CY + viewShift + 0.6 }, 0.6);
     tween(3, (k) => { U.uReveal.value = Math.max(U.uReveal.value, ease(k)); }, true);
-    for (let i = 0; i < 26; i++) {
-      splat(Math.random() * W, -1 - Math.random() * 10, (Math.random() - 0.5) * 6, (Math.random() * 6) | 0, 9, 7, 0.5, 6);
-      await wait(0.09, true);
-    }
-    
+    // the last orbs finish coming apart, then their threads lift off the grass
+    // and the ball of yarn is wound
+    await wait(1, true);
+    yarn.rise(); finale.start();
+    await wait(5.2, true);
   } else {
+    $('endTitle').textContent = 'The orbs reached the grass';
+    $('endText').textContent = 'You had ' + fmt(G.score) + ' left after ' + G.shots + ' shots, but only a cleared board counts.';
+    $('endBest').textContent = wins.length ? 'Your best is ' + fmt(wins[0].s) + '.' : '';
     sound.lose(); bars(true);
     cam({ pitch: -0.25, dolly: 1.02, fov: 40 }, 0.7);
     tween(1.2, (k) => { orbU.uGrey.value = k; });
     await wait(0.6, true);
     let i = 0;
     eachOrb((b, r, c) => {
-      G.rows[r][c] = null; b.x = cellX(r, c) + b.ox; b.y = cellY(r) + b.oy;
+      G.rows[r][c] = null; b.x = cellX(r, c) + b.ox; b.y = cellY(r) + b.oy + G.rise;
       G.fallers.push({ orb: b, vx: (Math.random() - 0.5) * 3, vy: Math.random() * 2, vz: (Math.random() - 0.4) * 10, t: -(G.rows.length - r) * 0.07 - Math.random() * 0.1, i: i++, quiet: i % 9 });
     });
     G.rows = [];
     await wait(2.4, true);
   }
   bars(false);
-  $('endTitle').textContent = won ? 'Every orb is gone' : 'The orbs reached the grass';
-  $('endText').textContent = (won ? 'You cleared the board with ' : 'You got to ') + G.score + ' points in ' + G.shots + ' shots.';
-  $('endBest').textContent = G.score >= G.best && G.score > 0 ? 'That is your best so far.' : 'Your best is ' + G.best + '.';
+  setScore(0); $('gap').textContent = '';
+  $('end').classList.toggle('low', won);
   $('end').classList.add('on');
 }
 
@@ -851,6 +880,18 @@ function update(dt, rdt, t) {
     if (k >= 1) { tweens.splice(i, 1); w.res(); }
   }
   G.swirl.t += rdt;
+  G.rise = Math.max(0, G.rise - (dt * RH) / ROW_TIME);
+
+  // the ball of yarn at the end of a won game: the camera drifts round it and it sheds a little colour
+  finale.update(rdt);
+  const fs = finale.state;
+  if (fs.phase === 'weave' || fs.phase === 'hold') {
+    orbit += (Math.sin(fs.t * 0.21) * 0.34 - orbit) * (1 - Math.exp(-rdt * 1.5));
+    if (Math.random() < rdt * 14 * fs.wound) {
+      const a = Math.random() * TAU, rr = finale.radius * (0.9 + Math.random() * 0.3);
+      splat(finale.cx + Math.cos(a) * rr, fs.cy + Math.sin(a) * rr, 0.5, (Math.random() * 6) | 0, 1, 1.1, 0.17, -2.2);
+    }
+  }
 
   // shot in flight: a wet blob of paint, stretched along its path
   const s = G.shot;
@@ -946,7 +987,7 @@ function draw(t, rdt) {
   let i = 0;
   const sw = G.swirl;
   eachOrb((b, r, c) => {
-    let x = cellX(r, c) + b.ox, y = cellY(r) + b.oy, z = 0, sc = b.scale * (1 + 0.012 * Math.sin(t * 1.6 + b.seed * 9));
+    let x = cellX(r, c) + b.ox, y = cellY(r) + b.oy + G.rise, z = 0, sc = b.scale * (1 + 0.012 * Math.sin(t * 1.6 + b.seed * 9));
     if (sw.k > 0) {
       formation(sw.type, i, n, sw.t, fp);
       const k = ease(clamp(sw.k * 1.5 - (i / n) * 0.5, 0, 1));
@@ -993,7 +1034,7 @@ function draw(t, rdt) {
     m.scale.setScalar(0.75 + 0.2 * Math.sin(t * 5 + d.ph));
     m.material.opacity = d.a * (0.7 + 0.3 * Math.sin(t * 3.1 + d.ph));
   });
-  yarn.build();
+  yarn.build(); finale.build();
   for (const m of clumps) { m.quaternion.copy(camera.quaternion); if (m.userData.rot) m.rotateZ(m.userData.rot); }
   renderer.render(scene, camera);
 }
@@ -1050,7 +1091,7 @@ for (let r = 0; r < START_ROWS; r++) G.rows.push(Array.from({ length: COLS }, ()
 G.swirl.k = 1; G.swirl.type = 0;
 Object.assign(rig, homeView(), { dolly: 1.5, yaw: 0.9, pitch: -0.25, fov: 44 });
 cam({ dolly: 1.25, yaw: 0.35, pitch: -0.12, fov: 40, ty: CY + viewShift - 5 }, 0.5);
-$('best').textContent = 'best ' + G.best;
+setScore(0);
 G.pending = makeWorld(1);
 requestAnimationFrame(tick);
 if (location.search.includes('debug')) {
@@ -1058,7 +1099,7 @@ if (location.search.includes('debug')) {
   window.__dbg = {
     fire(a) { aim.dx = Math.cos(a); aim.dy = Math.sin(a); aim.sim = simulate(aim.dx, aim.dy); return fire(); },
     async turn() { G.state = 'busy'; await changeWorld((G.world.i + 1) % WORLDS.length); cam(null, 2); G.state = 'play'; },
-    analyze, simulate, cam, rig, goal, finish, descend, newSeat, yarn,
+    analyze, simulate, cam, rig, goal, finish, descend, newSeat, yarn, finale,
     jump(i) { G.world.stage.dispose(); const w = makeWorld(i); while (!w.done) stepWorld(w, 50); w.stage.group.visible = true; G.world = w; mixSky(w.def, w.def, 0); cam(null, 5); G.pending = null; },
   };
 }

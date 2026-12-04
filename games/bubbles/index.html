@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Bubbles · Mini Games Collection</title>
+<meta name="description" content="A bubble shooter in five painted worlds. Every picture is drawn by code while you play.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2713%27 fill=%27%23b5523f%27 stroke=%27%23241914%27 stroke-width=%272%27/%3E%3Cpath d=%27M8 12a9 9 0 0 1 7-5%27 stroke=%27%23f4ecd8%27 stroke-width=%273%27 fill=%27none%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#0d0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mini Games">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: #0d0e14; overflow: hidden; touch-action: none; }
+  body { font-family: 'Caveat', 'Segoe Print', cursive; color: #eadfc6; user-select: none; -webkit-user-select: none; }
+  canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+  #grain, #vig, #bars { position: fixed; inset: 0; pointer-events: none; }
+  #grain { mix-blend-mode: overlay; opacity: .32; }
+  #vig { background: radial-gradient(ellipse at 50% 46%, rgba(8,8,14,0) 52%, rgba(8,8,14,.62) 100%); }
+  /* film bars slide in for the cinematic shots */
+  #bars::before, #bars::after { content: ''; position: absolute; left: 0; right: 0; height: 9vh; background: #07070b; transition: transform .5s cubic-bezier(.4,0,.2,1); }
+  #bars::before { top: 0; transform: translateY(-100%); }
+  #bars::after { bottom: 0; transform: translateY(100%); }
+  #bars.on::before, #bars.on::after { transform: none; }
+
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 18px; pointer-events: none; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #hud .fade { opacity: 0; transition: opacity .8s; }
+  #hud.on .fade { opacity: 1; }
+  #hud:not(.on) #again { pointer-events: none; }
+  #score { font-size: 44px; font-weight: 700; line-height: .9; }
+  #best, #gap, #world { font-size: 20px; opacity: .7; line-height: 1.05; }
+  #gap.behind { opacity: .45; }
+  /* shown during a game when a newer deployment is out; outside a game the page just reloads */
+  #upd { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; font-size: 20px; padding: 3px 16px 5px; color: #1a1620; background: #eadfc6; border-radius: 18px; cursor: pointer; box-shadow: 0 3px 14px rgba(0,0,0,.5); white-space: nowrap; }
+  #upd.on { display: block; }
+  #hud .right { text-align: right; }
+  #hud button { pointer-events: auto; font: inherit; font-size: 26px; color: inherit; background: rgba(20,18,26,.35); border: 1.5px solid rgba(234,223,198,.45); border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; width: 42px; height: 42px; margin-left: 8px; cursor: pointer; }
+  #hud #home svg { display: block; margin: auto; opacity: .9; }
+  #hud button:hover { background: rgba(234,223,198,.16); }
+  #hud button.off { opacity: .4; text-decoration: line-through; }
+
+  /* one bubble per world: a column down the left side, or a drop-down under the top buttons on a narrow screen */
+  #hud .right > div:first-child { display: flex; justify-content: flex-end; align-items: center; }
+  #worlds { position: fixed; left: 18px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 16px; }
+  #hud #worlds button, #hud #wbtn { width: 38px; height: 38px; margin: 0; padding: 0; border-radius: 50%; border: 1.5px solid rgba(234,223,198,.3); box-shadow: inset -5px -6px 10px rgba(0,0,0,.45), inset 4px 5px 8px rgba(255,255,255,.2), 0 2px 10px rgba(0,0,0,.5); transition: transform .25s, border-color .25s; }
+  #hud #worlds button:hover { transform: scale(1.14); }
+  #hud #worlds button.cur { border-color: #eadfc6; transform: scale(1.22); }
+  #hud #wbtn { display: none; }
+  #hud:not(.on) #worlds button, #hud:not(.on) #wbtn { pointer-events: none; }
+  @media (max-width: 700px) {
+    #worlds { position: static; transform: none; display: none; align-items: flex-end; margin: 12px 3px 0 0; gap: 13px; }
+    #worlds.open { display: flex; }
+    #hud #wbtn { display: block; }
+  }
+
+  #caption { position: fixed; left: 0; right: 0; top: 40%; text-align: center; pointer-events: none; opacity: 0; transform: translateY(12px); transition: opacity 1s, transform 1.6s; text-shadow: 0 2px 18px rgba(0,0,0,.85); }
+  #caption.on { opacity: 1; transform: none; }
+  #caption b { display: block; font: italic 600 clamp(40px, 8vw, 84px)/1 'Cormorant Garamond', Georgia, serif; }
+  #caption span { font-size: clamp(20px, 3vw, 30px); opacity: .85; }
+
+  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity .9s; text-shadow: 0 2px 16px rgba(0,0,0,.9); }
+  .panel.low { justify-content: flex-end; padding-bottom: 7vh; }
+  .panel.on { opacity: 1; pointer-events: auto; }
+  .panel h1 { font: italic 600 clamp(64px, 15vw, 150px)/.9 'Cormorant Garamond', Georgia, serif; margin: 0 0 6px; letter-spacing: .01em; }
+  .panel h2 { font: italic 600 clamp(38px, 8vw, 76px)/1 'Cormorant Garamond', Georgia, serif; margin: 0 0 8px; }
+  .panel p { font-size: clamp(20px, 3vw, 28px); margin: 4px 0; max-width: 30em; line-height: 1.15; }
+  .panel p.dim { opacity: .72; }
+  .panel button { margin-top: 26px; font: inherit; font-size: 32px; font-weight: 700; color: #1a1620; background: #eadfc6; border: 0; padding: 6px 38px 9px; border-radius: 46% 54% 52% 48% / 60% 55% 45% 40%; cursor: pointer; box-shadow: 0 4px 22px rgba(0,0,0,.5); transition: transform .2s; }
+  .panel button:hover { transform: scale(1.06) rotate(-1.5deg); }
+  .float { position: fixed; pointer-events: none; font-size: 34px; font-weight: 700; transform: translate(-50%,-50%); animation: up 1.2s ease-out forwards; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+  @keyframes up { 0% { opacity: 0; margin-top: 10px; } 15% { opacity: 1; } 100% { opacity: 0; margin-top: -70px; } }
+  @media (max-width: 560px) {
+    #hud { padding: 8px 10px; }
+    #score { font-size: 34px; }
+    #best, #gap, #world { font-size: 16px; }
+    #hud button { width: 38px; height: 38px; font-size: 22px; }
+    .panel.low { padding-bottom: 12vh; }
+  }
+  @supports (padding: env(safe-area-inset-top)) { #hud { padding-top: calc(10px + env(safe-area-inset-top)); } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="grain"></div>
+<div id="vig"></div>
+<div id="bars"></div>
+
+<div id="hud">
+  <div class="fade"><div id="score">1,000,000</div><div id="best"></div><div id="gap"></div></div>
+  <div class="right">
+    <div><button id="wbtn" class="fade" title="Worlds"></button><button id="home" title="All games" aria-label="All games"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="5.5" cy="5.5" r="3.4"/><circle cx="14.5" cy="5.5" r="3.4"/><circle cx="5.5" cy="14.5" r="3.4"/><circle cx="14.5" cy="14.5" r="3.4"/></svg></button><button id="snd" title="Sound">&#9834;</button><button id="again" class="fade" title="Start over">&#8634;</button></div>
+    <div id="world" class="fade"></div>
+    <div id="worlds" class="fade"></div>
+  </div>
+</div>
+
+<div id="caption"><b></b><span></span></div>
+
+<div id="title" class="panel low on">
+  <h1>Bubbles</h1>
+  <p>A bubble shooter in five painted worlds.</p>
+  <p class="dim">Aim and click. Three of a colour pop, and whatever hung from them falls.<br>You start with a million points and every orb costs some. Clear the board with as much left as you can.<br>The round bubbles take you to another world whenever you like.</p>
+  <button id="begin">Begin</button>
+</div>
+
+<div id="end" class="panel">
+  <h2 id="endTitle"></h2>
+  <p id="endText"></p>
+  <p class="dim" id="endBest"></p>
+  <button id="replay">Play again</button>
+</div>
+
+<div id="upd">A newer version is out. Tap to load it.</div>
+
+<script type="module" src="src/main.js?v=82937efc"></script>
+<script>
+// Loads the new game after a deployment. tools/stamp.mjs writes the same hash
+// into the module URL above and into version.json. The page asks for
+// version.json past every cache when it is opened or brought back to the front,
+// and if the hash there is not its own it loads itself again under a new URL,
+// which no cache has a copy of. During a game it only offers to.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mine = (/[?&]v=([0-9a-f]+)/.exec(document.querySelector('script[type=module]').src) || [])[1], next = null;
+  var q = new URLSearchParams(location.search), came = q.get('v');
+  if (came) {
+    // we were sent here for a version and did not get it: do not try that one again
+    if (came !== mine) try { sessionStorage.setItem('mini-games:bubbles:failed', came); } catch (e) {}
+    q.delete('v'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  function go() {
+    try { if (sessionStorage.getItem('mini-games:bubbles:failed') === next) return; } catch (e) {}
+    var p = new URLSearchParams(location.search); p.set('v', next);
+    location.replace(location.pathname + '?' + p + location.hash);
+  }
+  function check() {
+    if (!mine || document.hidden) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === mine) return;
+      next = j.v;
+      if ($('hud').classList.contains('on') && !$('end').classList.contains('on')) $('upd').classList.add('on'); else go();
+    }).catch(function () {});
+  }
+  $('upd').onclick = go;
+  $('home').onclick = function () { location.href = '../../'; };
+  addEventListener('pageshow', check);
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 5 * 60 * 1000);
+})();
+// the whole collection installs as one app; the worker lives at the site root
+if ('serviceWorker' in navigator) addEventListener('load', function () {
+  navigator.serviceWorker.register('../../sw.js', { scope: '../../' }).catch(function () {});
+});
+</script>
+</body>
+</html>

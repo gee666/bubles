@@ -1,43 +1,62 @@
-# Bubles
+# Mini Games Collection
 
-A bubble shooter in five painted worlds. Play it at https://gee666.github.io/bubles/
+Small games that run in the browser. Every picture in them is drawn by code while you play. Play them at https://gee666.github.io/mini-games-collection/
 
-The rules are the ones from the old Bubble Shooter. The board is 17 orbs wide. Three or more of a colour pop, and anything left hanging falls. Shots that pop nothing use up a firefly. When the fireflies run out, new rows come down from the ceiling and you get one firefly fewer next time. Clear a colour off the board and it stops appearing. Clear all six to win. Let the orbs reach the dashed line and you lose.
+The front page has one card per game. Tap a card to play. The round button with four dots, in the top corner of a game, brings you back.
 
-On an upright phone the board is 11 orbs wide with bigger orbs, and up to 19 rows deep, so it fills the screen.
+You can install the collection on a phone. On Android, Chrome shows an Install button on the front page. On an iPhone or iPad, open the site in Safari, tap Share, then Add to Home Screen. It opens full screen from its own icon. Games you have opened once also start without a connection.
 
-The score runs backwards. You start with 1,000,000 points. Every popped orb costs 10 and every fallen one costs only 5, so dropping a big cluster is the cheap way to clear the board. Only a cleared board counts, and what is left of the million is your score. The browser keeps your cleared boards, and the corner of the screen shows your best and how far ahead of it you still are.
+## The games
 
-You can fire again as soon as a shot has landed. The orbs it matched go on unravelling and falling while the next one flies, and so do new rows sliding down from the ceiling.
+### Bubbles
 
-When the last orb is gone, threads in all six colours come up out of the grass and wind themselves into one ball of yarn. Start the next game and it unwinds through the top of the picture.
+A bubble shooter in five painted worlds. The rules come from the old Bubble Shooter. Three or more of a colour pop, and anything left hanging falls. A shot that pops nothing uses up a firefly. When the fireflies run out, new rows come down from the ceiling. Clear all six colours to win. Let the orbs reach the dashed line and you lose.
 
-What is different is how you watch it.
+The score runs backwards. You start with 1,000,000 points. A popped orb costs 10 and a fallen one costs 5, so dropping a big cluster is the cheap way to clear the board. Only a cleared board counts.
 
-- Every picture is drawn by code at run time. There are no image files in the repo. The sky and the orbs are fragment shaders, so they move all the time. The trees, roofs, reeds and animals are painted onto canvases with a small watercolour routine in `src/paint.js`, then swayed and animated in 3D.
-- The board is a flat sheet hanging in a 3D scene. The camera has eight seats around it: from the side, from under the orbs, from above, far and flat, close and wide. It holds one for four shots, then glides to the next. Aiming works from every seat because the guide dots follow the real path.
-- Each world starts as a grey-brown underpainting. Every pop lets a little more colour in.
-- The world changes only when you ask. There is one bubble per world down the left side of the screen; on a narrow screen they are behind the round button at the top right. Click one and the world changes. The orbs lift off into a flock, the camera flies once around them, the old scenery falls flat and the next one stands up. The orbs come back as something else: fruit, water drops, paper lanterns, spores, small moons.
-- A shot turns into a blob of wet paint while it flies and dries when it lands.
-- The orbs are knitted. A matched orb unravels from the bottom, one row at a time, into one long thread that falls to the grass.
+The board hangs in a 3D scene and the camera moves between eight seats around it. The skies and orbs are fragment shaders. The trees, roofs and animals are painted onto canvases with a small watercolour routine. The orbs are knitted, and a popped one unravels into a thread that falls to the grass. On an upright phone the board is 11 orbs wide instead of 17. There are more notes at the top of `games/bubbles/src/main.js`.
+
+## How the repo is laid out
+
+    index.html              the front page
+    src/main.js             front page: the sky, the cards, the install button
+    src/games.js            the list of games shown on the front page
+    src/art.js              the moving picture on each card
+    shared/storage.js       saved data, kept apart for each game
+    games/<id>/index.html   one game, loads games/<id>/src/main.js
+    manifest.webmanifest    makes the site installable
+    sw.js                   service worker: network first, cached copy when offline
+    icons/                  app icons, drawn from icons/icon.svg
+    tools/stamp.mjs         puts a content hash on every module URL
+
+There is no build step. GitHub Pages serves the `master` branch as it is. Every path is relative, so the site works under any folder name.
 
 ## Run it locally
 
-No build step. Serve the folder with any static server and open `index.html`.
+Serve the repo root with any static server and open http://localhost:8000/.
 
-    python -m http.server 8000
+    npx http-server -p 8000 -c-1 .
 
-Before committing, run `node tools/stamp.mjs`. It puts a content hash on every module URL and writes the same hash to `version.json`. An open page fetches that file past the cache when you come back to it. If the hash is newer it reloads itself, or during a game it shows a note you can tap.
+Before committing, run `node tools/stamp.mjs`. It hashes the front page and each game and puts the hash on their module URLs, so browsers fetch new code after a deployment. It also writes the hash to `version.json` next to each page. An open game checks that file when you come back to it. If the hash is newer it reloads itself, or during a game it shows a note you can tap.
 
-Add `?debug` to the URL for a few console helpers on `window.__dbg`.
+Add `?debug` to the Bubbles URL for a few console helpers on `window.__dbg`.
 
-## Files
+## Adding a game
 
-- `src/main.js` is the game, the camera and the render loop.
-- `src/shaders.js` has the GLSL for the sky, the scenery layers and the orbs.
-- `src/worlds.js` describes the five worlds and paints their scenery.
-- `src/paint.js` is the brush kit.
-- `src/yarn.js` is the thread that comes off an unravelling orb.
-- `src/finale.js` is the ball of yarn at the end of a won game.
-- `src/audio.js` synthesises all sound with Web Audio.
-- `vendor/three.module.min.js` is three.js r160.
+1. Make a folder `games/<id>/` with an `index.html` that loads `src/main.js` as a module. Copy the `<head>` lines for the manifest, theme colour and apple-touch-icon from `games/bubbles/index.html`, and the snippet at the bottom that registers `../../sw.js`.
+2. Give the page a way home. Bubbles uses a button that goes to `../../`.
+3. Save scores through `shared/storage.js`. It keeps each game's data under `mini-games:<id>:<key>` in localStorage, so games never overwrite each other.
+
+       import { gameStorage } from '../../../shared/storage.js';
+       const store = gameStorage('my-game');
+       store.set('best', 1200);
+       store.get('best', 0);
+
+4. Add an entry to `src/games.js`. Its `best` function gets the same store and returns the line shown on the card.
+5. Optionally add a picture for the card to `src/art.js`, under the game's id. Without one the card shows the game's colours and the first letter of its name.
+6. Optionally add a shortcut to `manifest.webmanifest`, so a long press on the app icon offers the game.
+7. Run `node tools/stamp.mjs`, commit and push.
+
+## Licence
+
+MIT. three.js r160 is in `games/bubbles/vendor/` under its own MIT licence.

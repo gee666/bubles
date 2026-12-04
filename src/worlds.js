@@ -5,7 +5,7 @@
 // Positions are in view units: x and y run from -1 to 1 across a 3:2 frame
 // centred on the board, z is depth in world units (negative is further away).
 
-import { hsl } from './paint.js?v=3bec0ae2';
+import { hsl } from './paint.js?v=fc3875ff';
 
 const TAU = Math.PI * 2;
 

@@ -6,7 +6,7 @@ The rules are the ones from the old Bubble Shooter. The board is 17 orbs wide. T
 
 On an upright phone the board is 11 orbs wide with bigger orbs, and up to 19 rows deep, so it fills the screen.
 
-The score runs backwards. You start with 1,000,000 points. Every popped orb costs 10 and every fallen one costs 20. Only a cleared board counts, and what is left of the million is your score. The browser keeps your cleared boards, and the corner of the screen shows your best and how far ahead of it you still are.
+The score runs backwards. You start with 1,000,000 points. Every popped orb costs 10 and every fallen one costs only 5, so dropping a big cluster is the cheap way to clear the board. Only a cleared board counts, and what is left of the million is your score. The browser keeps your cleared boards, and the corner of the screen shows your best and how far ahead of it you still are.
 
 You can fire again as soon as a shot has landed. The orbs it matched go on unravelling and falling while the next one flies, and so do new rows sliding down from the ceiling.
 

@@ -1,10 +1,10 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=3bec0ae2';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=3bec0ae2';
-import { makeYarn } from './yarn.js?v=3bec0ae2';
-import { makeFinale } from './finale.js?v=3bec0ae2';
-import { WORLDS } from './worlds.js?v=3bec0ae2';
-import { Sound } from './audio.js?v=3bec0ae2';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=fc3875ff';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=fc3875ff';
+import { makeYarn } from './yarn.js?v=fc3875ff';
+import { makeFinale } from './finale.js?v=fc3875ff';
+import { WORLDS } from './worlds.js?v=fc3875ff';
+import { Sound } from './audio.js?v=fc3875ff';
 
 THREE.ColorManagement.enabled = false;
 
@@ -714,7 +714,7 @@ async function fire() {
   await endTurn();
 }
 
-// Orbs that have lost their hold drop off the board, at 20 points each.
+// Orbs that have lost their hold drop off the board. A dropped orb costs 5, half of a popped one, so big drops pay.
 function letFall(drops, tx, delay = 0) {
   let sx = 0, sy = 0;
   drops.forEach(([dr, dc], i) => {
@@ -722,7 +722,7 @@ function letFall(drops, tx, delay = 0) {
     b.x = cellX(dr, dc) + b.ox; b.y = cellY(dr) + b.oy + G.rise; sx += b.x; sy += b.y;
     G.fallers.push({ orb: b, vx: (Math.random() - 0.5) * 4 + (b.x - tx) * 0.5, vy: 2 + Math.random() * 3, vz: (Math.random() - 0.3) * 9, t: -delay - i * 0.02, i });
   });
-  setScore(drops.length * 20, sx / drops.length, sy / drops.length - 1);
+  setScore(drops.length * 5, sx / drops.length, sy / drops.length - 1);
 }
 
 // What every shot ends with: has the game been won or lost, is it time for the next world.

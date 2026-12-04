@@ -1,7 +1,7 @@
 // The front page: a painted night sky, one card per game, and an install button.
-import { GAMES } from './games.js?v=9d3affab';
-import { artFor } from './art.js?v=9d3affab';
-import { gameStorage } from '../shared/storage.js?v=9d3affab';
+import { GAMES } from './games.js?v=d38d8083';
+import { artFor } from './art.js?v=d38d8083';
+import { gameStorage } from '../shared/storage.js?v=d38d8083';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -29,10 +29,9 @@ GAMES.forEach((g, i) => {
   name.append(h2, play);
   const tags = document.createElement('ul'); tags.className = 'tags';
   for (const t of g.tags || []) { const l = document.createElement('li'); l.textContent = t; tags.append(l); }
-  const blurb = document.createElement('p'); blurb.className = 'blurb'; blurb.textContent = g.blurb;
   const best = document.createElement('p'); best.className = 'best';
   try { best.textContent = (g.best && g.best(gameStorage(g.id))) || ''; } catch (e) { /* a game's own data is its business */ }
-  body.append(name, tags, blurb, best);
+  body.append(name, tags, best);
 
   a.append(art, body); li.append(a);
   $('games').insertBefore(li, soon);

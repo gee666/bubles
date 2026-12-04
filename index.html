@@ -84,9 +84,8 @@
   a.card:hover .play, a.card:focus-visible .play { opacity: 1; transform: translateX(4px); }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
   .tags li { font-size: 17px; line-height: 1; padding: 3px 10px 5px; border-radius: 12px 14px 12px 10px; border: 1px solid rgba(234,223,198,.25); opacity: .8; }
-  .blurb { margin: 10px 0 0; font-size: 21px; line-height: 1.15; opacity: .82; flex: 1; }
+  .tags { flex: 1; align-content: flex-start; align-items: flex-start; }
   .best { margin: 12px 0 0; font-size: 20px; color: var(--ochre); min-height: 1.2em; }
-  .best:empty::before { content: 'Not played yet'; color: var(--paper); opacity: .45; }
 
   .card.soon { border-style: dashed; background: rgba(234,223,198,.025); box-shadow: none; justify-content: center; align-items: center; text-align: center; min-height: 300px; animation-delay: .25s; }
   .soon .dots { display: flex; gap: 10px; margin-bottom: 14px; }
@@ -94,7 +93,6 @@
   .soon .dots i:nth-child(2) { animation-delay: .3s; } .soon .dots i:nth-child(3) { animation-delay: .6s; }
   @keyframes bob { 50% { transform: translateY(-7px); } }
   .soon h2 { margin: 0; font: italic 500 34px/1 var(--serif); opacity: .8; }
-  .soon p { margin: 8px 0 0; font-size: 20px; opacity: .55; max-width: 15em; }
 
   footer { margin-top: clamp(40px, 8vh, 80px); text-align: center; font-size: 20px; opacity: .55; }
   footer a { text-underline-offset: 3px; }
@@ -118,20 +116,19 @@
   <header>
     <button id="install" type="button"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"/></svg>Install</button>
     <div id="hint" role="status"></div>
-    <span class="kicker">a small collection of</span>
+    <span class="kicker">a collection of</span>
     <h1>Mini Games</h1>
     <svg class="swash" viewBox="0 0 420 30" aria-hidden="true"><path d="M8 20 C 90 4, 170 28, 250 14 S 380 6, 412 16" fill="none" stroke="#eadfc6" stroke-opacity=".55" stroke-width="2.4" stroke-linecap="round"/></svg>
-    <p class="lede">Games for a spare minute. Every picture in them is painted by code while you play. Pick one.</p>
   </header>
 
   <ul class="games" id="games">
-    <li><div class="card soon"><div class="dots"><i></i><i></i><i></i></div><h2>More on the way</h2><p>New games will turn up here.</p></div></li>
+    <li><div class="card soon"><div class="dots"><i></i><i></i><i></i></div><h2>More on the way</h2></div></li>
   </ul>
   <noscript><p class="lede">The games need JavaScript. <a href="games/bubbles/">Bubbles</a> is the first one.</p></noscript>
 
-  <footer>Every picture here is painted by code. <a href="https://github.com/gee666/mini-games-collection">The source is on GitHub</a>.</footer>
+  <footer><a href="https://github.com/gee666/mini-games-collection">GitHub</a></footer>
 </main>
 
-<script type="module" src="src/main.js?v=9d3affab"></script>
+<script type="module" src="src/main.js?v=d38d8083"></script>
 </body>
 </html>

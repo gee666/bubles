@@ -7,7 +7,6 @@
 //
 //   id       folder name under games/, also the game's name in localStorage
 //   name     shown on the card
-//   blurb    one or two lines on the card
 //   colors   a few CSS colours for the card and its fallback picture
 //   tags     a few words under the name
 //   best     (store) => text for the card, or null. store reads this game's
@@ -19,7 +18,6 @@ export const GAMES = [
   {
     id: 'bubbles',
     name: 'Bubbles',
-    blurb: 'A bubble shooter in five painted worlds. Three of a colour pop, and whatever hung from them falls.',
     tags: ['shooter', 'puzzle', 'one hand'],
     colors: ['#b5523f', '#d9a646', '#5f7a43', '#4d8bb0', '#7a4d6e', '#e6dcc4'],
     best(store) {

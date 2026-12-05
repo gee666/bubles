@@ -1,36 +1,43 @@
 // All sound is made here, none is loaded. Merges pluck a note from a
 // five-note scale, so whatever falls together sounds right. Under it runs a
 // quiet drone and the sea.
+//
+// The two go through separate gains: `bg` for the drone and the sea, `fx` for
+// everything the game plays. setLevels() sets both; see shared/sound-panel.js.
 
 const SCALE = [0, 2, 4, 7, 9]; // D major pentatonic
 const ROOT = 146.83;           // D3
 
 export class Sound {
-  constructor(on = true) { this.ctx = null; this.on = on; }
+  constructor() { this.ctx = null; this.music = 1; this.level = 1; }
 
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = (this.ctx = new AC());
-    this.master = c.createGain(); this.master.gain.value = this.on ? 0.85 : 0;
+    this.master = c.createGain(); this.master.gain.value = 0.85;
     this.master.connect(c.destination);
+    this.fx = c.createGain(); this.fx.gain.value = this.level; this.fx.connect(this.master);
+    this.bg = c.createGain(); this.bg.gain.value = this.music; this.bg.connect(this.master);
     // a cheap room: two feedback delays
     this.wet = c.createGain(); this.wet.gain.value = 0.34;
     for (const [t, fb] of [[0.27, 0.44], [0.41, 0.36]]) {
       const d = c.createDelay(1); d.delayTime.value = t;
       const g = c.createGain(); g.gain.value = fb;
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2000;
-      this.wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(this.master);
+      this.wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(this.fx);
     }
-    this.bus = c.createGain(); this.bus.connect(this.master); this.bus.connect(this.wet);
+    this.bus = c.createGain(); this.bus.connect(this.fx); this.bus.connect(this.wet);
     this.ambience();
   }
 
-  toggle() {
-    this.on = !this.on;
-    if (this.master) this.master.gain.setTargetAtTime(this.on ? 0.85 : 0, this.ctx.currentTime, 0.08);
-    return this.on;
+  // music: the drone and the sea. level: the game's own sounds. 0 is silent, 1 is normal.
+  setLevels(music, level) {
+    this.music = music; this.level = level;
+    if (!this.ctx) return;
+    this.bg.gain.setTargetAtTime(music, this.ctx.currentTime, 0.08);
+    this.fx.gain.setTargetAtTime(level, this.ctx.currentTime, 0.08);
   }
 
   noiseBuffer() {
@@ -41,7 +48,7 @@ export class Sound {
   }
 
   ambience() {
-    const c = this.ctx, out = c.createGain(); out.gain.value = 0; out.connect(this.master);
+    const c = this.ctx, out = c.createGain(); out.gain.value = 0; out.connect(this.bg);
     out.gain.setTargetAtTime(1, c.currentTime, 3);
     // a low fifth that swells and fades
     for (const [f, v, rate] of [[ROOT / 2, 0.035, 0.07], [ROOT * 0.75, 0.02, 0.05], [ROOT, 0.012, 0.09]]) {
@@ -60,7 +67,7 @@ export class Sound {
 
   // step counts up the scale: 0 is the root, 5 the octave above it
   pluck(step, vol = 0.16, delay = 0, long = 1) {
-    if (!this.ctx || !this.on) return;
+    if (!this.ctx || !this.level) return;
     const c = this.ctx, t = c.currentTime + delay;
     const f = ROOT * 2 ** ((SCALE[((step % 5) + 5) % 5] + 12 * Math.floor(step / 5)) / 12);
     const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), g2 = c.createGain();
@@ -73,7 +80,7 @@ export class Sound {
 
   // a soft brush of air for a slide
   whoosh(vol = 0.05) {
-    if (!this.ctx || !this.on) return;
+    if (!this.ctx || !this.level) return;
     const c = this.ctx, t = c.currentTime, n = c.createBufferSource(); n.buffer = this.noiseBuffer();
     const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.8;
     f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(1500, t + 0.14);

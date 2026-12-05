@@ -1,11 +1,12 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=82937efc';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=82937efc';
-import { makeYarn } from './yarn.js?v=82937efc';
-import { makeFinale } from './finale.js?v=82937efc';
-import { WORLDS } from './worlds.js?v=82937efc';
-import { Sound } from './audio.js?v=82937efc';
-import { gameStorage } from '../../../shared/storage.js?v=82937efc';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=a83d7825';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=a83d7825';
+import { makeYarn } from './yarn.js?v=a83d7825';
+import { makeFinale } from './finale.js?v=a83d7825';
+import { WORLDS } from './worlds.js?v=a83d7825';
+import { Sound } from './audio.js?v=a83d7825';
+import { gameStorage } from '../../../shared/storage.js?v=a83d7825';
+import { soundPanel } from '../../../shared/sound-panel.js?v=a83d7825';
 
 THREE.ColorManagement.enabled = false;
 
@@ -563,11 +564,17 @@ function updateAim() {
   aim.sim = G.state === 'play' ? simulate(aim.dx, aim.dy) : null;
 }
 canvas.addEventListener('pointermove', setPointer);
-canvas.addEventListener('pointerdown', (e) => { setPointer(e); sound.start(); if (e.pointerType === 'mouse') { updateAim(); fire(); } });
-canvas.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') { setPointer(e); updateAim(); fire(); } });
+let swallowTap = false;
+canvas.addEventListener('pointerdown', (e) => {
+  // a tap on the board while the sound panel is open only closes it
+  if (panel.open) { panel.close(); swallowTap = true; return; }
+  swallowTap = false;
+  setPointer(e); sound.start(); if (e.pointerType === 'mouse') { updateAim(); fire(); }
+});
+canvas.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse' && !swallowTap) { setPointer(e); updateAim(); fire(); } });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('orientationchange', () => setTimeout(resize, 200));
-addEventListener('keydown', (e) => { if (e.key === 'm') toggleSound(); });
+addEventListener('keydown', (e) => { if (e.key === 'm') panel.toggleAll(); });
 
 // ------------------------------------------------------------------ hud
 function setScore(cost, x, y, z) {
@@ -588,8 +595,11 @@ function caption(a, b, hold = 3200) {
   const c = $('caption'); c.querySelector('b').textContent = a; c.querySelector('span').textContent = b || '';
   c.classList.add('on'); clearTimeout(capTimer); capTimer = setTimeout(() => c.classList.remove('on'), hold);
 }
-function toggleSound() { $('snd').classList.toggle('off', !sound.toggle()); }
-$('snd').onclick = toggleSound;
+// background sound and game sounds have a switch and a volume each
+const panel = soundPanel({
+  store, button: $('snd'),
+  onChange({ music, fx }, which, done) { sound.setLevels(music, fx); if (which) sound.start(); if (which === 'fx' && done) sound.note(4, 0.15, { len: 0.6 }); },
+});
 
 // One bubble per world, coloured like its sky. The world changes only when one is clicked.
 const worldBtns = WORLDS.map((w, i) => {

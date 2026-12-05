@@ -1,40 +1,71 @@
-// All sound is synthesised: plucked notes for pops, tuned to a root per world.
+// All sound is synthesised: plucked notes for pops, tuned to a root per world,
+// over a quiet drone on that root and a little wind.
+//
+// The drone and wind go through one gain (`bg`), the game's own sounds through
+// another (`fx`). setLevels() sets both; see shared/sound-panel.js.
 
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 27, 29, 31];
 
 export class Sound {
-  constructor() { this.ctx = null; this.on = true; this.root = 146.83; }
+  constructor() { this.ctx = null; this.music = 1; this.level = 1; this.root = 146.83; }
 
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = (this.ctx = new AC());
-    this.master = c.createGain(); this.master.gain.value = this.on ? 0.8 : 0;
+    this.master = c.createGain(); this.master.gain.value = 0.8;
     this.master.connect(c.destination);
+    this.fx = c.createGain(); this.fx.gain.value = this.level; this.fx.connect(this.master);
+    this.bg = c.createGain(); this.bg.gain.value = this.music; this.bg.connect(this.master);
     // a cheap room: two feedback delays
     this.wet = c.createGain(); this.wet.gain.value = 0.3;
     for (const [t, fb] of [[0.23, 0.42], [0.37, 0.33]]) {
       const d = c.createDelay(1); d.delayTime.value = t;
       const g = c.createGain(); g.gain.value = fb;
       const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
-      this.wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(this.master);
+      this.wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(this.fx);
     }
-    this.bus = c.createGain(); this.bus.connect(this.master); this.bus.connect(this.wet);
+    this.bus = c.createGain(); this.bus.connect(this.fx); this.bus.connect(this.wet);
+    this.ambience();
   }
 
-  toggle() {
-    this.on = !this.on;
-    if (this.master) this.master.gain.setTargetAtTime(this.on ? 0.8 : 0, this.ctx.currentTime, 0.05);
-    return this.on;
+  // a low root and fifth that swell slowly, and wind
+  ambience() {
+    const c = this.ctx, out = c.createGain(); out.gain.value = 0; out.connect(this.bg);
+    out.gain.setTargetAtTime(1, c.currentTime, 3);
+    this.drone = [[0.5, 0.03, 0.06], [0.75, 0.016, 0.045], [1, 0.009, 0.08]].map(([mul, v, rate]) => {
+      const o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain();
+      o.type = 'sine'; o.frequency.value = this.root * mul; g.gain.value = v;
+      l.frequency.value = rate; lg.gain.value = v * 0.6; l.connect(lg); lg.connect(g.gain);
+      o.connect(g); g.connect(out); o.start(); l.start();
+      return { o, mul };
+    });
+    const n = c.createBufferSource(), buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    n.buffer = buf; n.loop = true;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 480;
+    const g = c.createGain(); g.gain.value = 0.016;
+    const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.09; lg.gain.value = 0.011; l.connect(lg); lg.connect(g.gain);
+    n.connect(lp); lp.connect(g); g.connect(out); n.start(); l.start();
+  }
+
+  // music: the drone and the wind. level: the game's own sounds. 0 is silent, 1 is normal.
+  setLevels(music, level) {
+    this.music = music; this.level = level;
+    if (!this.ctx) return;
+    this.bg.gain.setTargetAtTime(music, this.ctx.currentTime, 0.08);
+    this.fx.gain.setTargetAtTime(level, this.ctx.currentTime, 0.08);
   }
 
   setRoot(hz) {
     this.root = hz;
+    // the drone slides to the new world's root
+    if (this.drone) for (const d of this.drone) d.o.frequency.setTargetAtTime(hz * d.mul, this.ctx.currentTime, 1.2);
   }
 
   note(step, vol = 0.2, o = {}) {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.level) return;
     const c = this.ctx, t = c.currentTime + (o.delay || 0);
     const f = this.root * 2 * Math.pow(2, SCALE[Math.max(0, Math.min(SCALE.length - 1, step))] / 12) * (o.oct || 1);
     const osc = c.createOscillator(), g = c.createGain();

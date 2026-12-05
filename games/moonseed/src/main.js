@@ -17,12 +17,13 @@
 //
 // Add ?debug to the URL for a few helpers on window.__dbg.
 
-import * as R from './rules.js?v=f0d845c8';
-import { kind, emblem, stoneSprite, STONE_PAD, glow, spiral, TAU } from './glyphs.js?v=f0d845c8';
-import { makeSky } from './sky.js?v=f0d845c8';
-import { paintLand, makeHeaven, makeScene } from './world.js?v=f0d845c8';
-import { Sound } from './audio.js?v=f0d845c8';
-import { gameStorage } from '../../../shared/storage.js?v=f0d845c8';
+import * as R from './rules.js?v=2a62faca';
+import { kind, emblem, stoneSprite, STONE_PAD, glow, spiral, TAU } from './glyphs.js?v=2a62faca';
+import { makeSky } from './sky.js?v=2a62faca';
+import { paintLand, makeHeaven, makeScene } from './world.js?v=2a62faca';
+import { Sound } from './audio.js?v=2a62faca';
+import { gameStorage } from '../../../shared/storage.js?v=2a62faca';
+import { soundPanel } from '../../../shared/sound-panel.js?v=2a62faca';
 
 const $ = (id) => document.getElementById(id);
 const PI = Math.PI;
@@ -33,7 +34,12 @@ const backOut = (k) => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2;
 const VEC = [[-1, 0], [0, -1], [1, 0], [0, 1]];
 
 const store = gameStorage('moonseed');
-const sound = new Sound(store.get('sound', true) !== false);
+const sound = new Sound();
+// background sound and game sounds have a switch and a volume each
+const panel = soundPanel({
+  store, button: $('snd'),
+  onChange({ music, fx }, which, done) { if (which) sound.start(); sound.setLevels(music, fx); if (which === 'fx' && done) sound.pluck(7, 0.14); },
+});
 const seen = store.get('seen', {});
 
 // ------------------------------------------------------------- state
@@ -509,6 +515,7 @@ addEventListener('keydown', (e) => {
   const dir = { ArrowLeft: 0, ArrowUp: 1, ArrowRight: 2, ArrowDown: 3, a: 0, w: 1, d: 2, s: 3, h: 0, k: 1, l: 2, j: 3 }[e.key.length === 1 ? e.key.toLowerCase() : e.key];
   if (!begun) { if (dir !== undefined || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); begin(); } return; }
   if (e.key === 'Escape' && wishing) { setWishing(false); return; }
+  if (e.key === 'm' || e.key === 'M') { panel.toggleAll(); return; }
   if (dir === undefined) return;
   e.preventDefault(); sound.start();
   if ($('win').classList.contains('on')) $('win').classList.remove('on');
@@ -557,8 +564,6 @@ $('again').onclick = () => {
 $('retry').onclick = newGame;
 $('fresh').onclick = newGame;
 $('onward').onclick = () => $('win').classList.remove('on');
-$('snd').classList.toggle('off', !sound.on);
-$('snd').onclick = () => { sound.start(); const on = sound.toggle(); $('snd').classList.toggle('off', !on); store.set('sound', on); };
 
 // ------------------------------------------------------------- go
 let resizing = 0;

@@ -14,7 +14,7 @@ A bubble shooter in five painted worlds. The rules come from the old Bubble Shoo
 
 The score runs backwards. You start with 1,000,000 points. A popped orb costs 10 and a fallen one costs 5, so dropping a big cluster is the cheap way to clear the board. Only a cleared board counts.
 
-The board hangs in a 3D scene and the camera moves between eight seats around it. The skies and orbs are fragment shaders. The trees, roofs and animals are painted onto canvases with a small watercolour routine. The orbs are knitted, and a popped one unravels into a thread that falls to the grass. On an upright phone the board is 11 orbs wide instead of 17. There are more notes at the top of `games/bubbles/src/main.js`.
+The board hangs in a 3D scene and the camera moves between eight seats around it. The skies and orbs are fragment shaders. The trees, roofs and animals are painted onto canvases with a small watercolour routine. The orbs are knitted, and a popped one unravels into a thread that falls to the grass. Under the pops runs a quiet drone on the world's root note, with a little wind. On an upright phone the board is 11 orbs wide instead of 17. There are more notes at the top of `games/bubbles/src/main.js`.
 
 ### Foxfire
 
@@ -43,6 +43,7 @@ The sky and sea are one fragment shader. The land is painted once per screen siz
     src/games.js            the list of games shown on the front page
     src/art.js              the moving picture on each card
     shared/storage.js       saved data, kept apart for each game
+    shared/sound-panel.js   the sound settings panel every game uses
     games/<id>/index.html   one game, loads games/<id>/src/main.js
     manifest.webmanifest    makes the site installable
     sw.js                   service worker: network first, cached copy when offline
@@ -72,10 +73,11 @@ Add `?debug` to the Bubbles or Foxfire URL for a few console helpers on `window.
        store.set('best', 1200);
        store.get('best', 0);
 
-4. Add an entry to `src/games.js`. Its `best` function gets the same store and returns the line shown on the card.
-5. Optionally add a picture for the card to `src/art.js`, under the game's id. Without one the card shows the game's colours and the first letter of its name.
-6. Optionally add a shortcut to `manifest.webmanifest`, so a long press on the app icon offers the game.
-7. Run `node tools/stamp.mjs`, commit and push.
+4. Give the game a sound button and hand it to `shared/sound-panel.js`. The panel has a switch and a volume slider for background sound and another pair for game sounds, and saves them under the game's `audio` key. Send the two kinds of sound through separate gain nodes and set them from `onChange`. The top of the file shows how.
+5. Add an entry to `src/games.js`. Its `best` function gets the same store and returns the line shown on the card.
+6. Optionally add a picture for the card to `src/art.js`, under the game's id. Without one the card shows the game's colours and the first letter of its name.
+7. Optionally add a shortcut to `manifest.webmanifest`, so a long press on the app icon offers the game.
+8. Run `node tools/stamp.mjs`, commit and push.
 
 ## Licence
 

@@ -9,7 +9,7 @@ export function artFor(game) {
   return (ART[game.id] || plain)(game);
 }
 
-const ART = { bubbles, foxfire };
+const ART = { bubbles, foxfire, moonseed };
 
 // ------------------------------------------------------------- Bubbles
 // A little board of orbs hanging in a dusk sky. The guide dots sweep, a shot
@@ -272,6 +272,100 @@ function foxfire() {
     for (const f of flies) glow(ctx, (f.x + Math.sin(t * 0.3 + f.ph) * 0.05) * w, (f.y + Math.cos(t * 0.23 + f.ph) * 0.05) * h, R * 0.5, '#f6e58a', 0.35 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.3 + f.ph), 2));
     ctx.globalCompositeOperation = 'source-over';
     fox(ctx, w * 0.78, h * 0.93, w * 0.26, t);
+  };
+}
+
+// ------------------------------------------------------------- Moonseed
+// A cove at night: northern lights, a crescent moon over the sea, and a small
+// slab where stones slide together and one of them grows.
+function moonseed() {
+  const STONES = ['#2b4a78', '#1f5a4c', '#6a4585', '#8e3a40', '#33469a', '#7a5a2c'];
+  const LIGHT = ['#9fd8ee', '#a6e3a0', '#f0b9c0', '#f5a184', '#b9c2ff', '#f5dc9c'];
+  // four moves that repeat: [col, row, kind] before, and where each stone ends up.
+  // The last move does not lead back to the first, so the stones shrink away and new ones grow.
+  const STEPS = [
+    { dir: [-1, 0], tiles: [[1, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 1, 1, 0, 1], [0, 2, 2, 0, 2], [2, 2, 3, 1, 2]], made: [0, 0, 1] },
+    { dir: [0, 1], tiles: [[0, 0, 1, 0, 1], [0, 1, 1, 0, 1], [0, 2, 2, 0, 2], [1, 2, 3, 1, 2], [2, 0, 0, 2, 2]], made: [0, 1, 2] },
+    { dir: [1, 0], tiles: [[0, 1, 2, 2, 1], [0, 2, 2, 0, 2], [1, 2, 3, 1, 2], [2, 2, 0, 2, 2], [1, 0, 0, 2, 0]], made: null },
+    { dir: [0, -1], tiles: [[2, 1, 2, 2, 1], [0, 2, 2, 0, 0], [1, 2, 3, 1, 0], [2, 2, 0, 2, 2], [2, 0, 0, 2, 0]], made: null },
+  ];
+  const stars = Array.from({ length: 46 }, (_, i) => [(i * 0.618) % 1, ((i * 0.377) % 1) * 0.5, 0.5 + (i % 4) * 0.3, i * 1.3]);
+  const ease = (k) => 1 - (1 - k) ** 3;
+
+  function stone(ctx, x, y, s, k, pop) {
+    const r = s * 0.27;
+    ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
+    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.roundRect(-s / 2, -s / 2 + s * 0.06, s, s, r); ctx.fill();
+    const gr = ctx.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2);
+    gr.addColorStop(0, LIGHT[k] + '66'); gr.addColorStop(0.35, STONES[k]); gr.addColorStop(1, STONES[k]);
+    ctx.fillStyle = STONES[k]; ctx.beginPath(); ctx.roundRect(-s / 2, -s / 2, s, s, r); ctx.fill();
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.fillStyle = LIGHT[k]; ctx.beginPath(); ctx.arc(0, 0, s * (0.16 + k * 0.025), 0, TAU); ctx.fill();
+    ctx.strokeStyle = LIGHT[k] + '88'; ctx.lineWidth = Math.max(1, s * 0.035); ctx.beginPath(); ctx.arc(0, 0, s * 0.33, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+
+  return function draw(ctx, w, h, t) {
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#070a1f'); sky.addColorStop(0.45, '#0e2247'); sky.addColorStop(0.62, '#1c4f62'); sky.addColorStop(0.63, '#0d3243'); sky.addColorStop(1, '#07121d');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    // northern lights: a few soft curtains that sway
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 26; i++) {
+      const x = (i / 25) * w, top = h * (0.08 + 0.06 * Math.sin(i * 0.5 + t * 0.3)), base = h * (0.34 + 0.07 * Math.sin(i * 0.37 + t * 0.4 + 1));
+      const a = 0.1 + 0.08 * Math.sin(i * 1.7 + t * 0.9);
+      const gr = ctx.createLinearGradient(0, top, 0, base);
+      gr.addColorStop(0, 'rgba(150,90,230,0)'); gr.addColorStop(0.6, `rgba(110,130,240,${a * 0.6})`); gr.addColorStop(1, `rgba(70,240,180,${a})`);
+      ctx.fillStyle = gr; ctx.fillRect(x - w / 40, top, w / 18, base - top);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    for (const [sx, sy, r, ph] of stars) { ctx.fillStyle = `rgba(235,240,255,${0.35 + 0.45 * Math.sin(t * 1.4 + ph)})`; ctx.fillRect(sx * w, sy * h, r, r); }
+    // the moon and its light on the water
+    const mx = w * 0.8, my = h * 0.2, mr = h * 0.085;
+    const halo = ctx.createRadialGradient(mx, my, 0, mx, my, mr * 4);
+    halo.addColorStop(0, 'rgba(255,240,200,.35)'); halo.addColorStop(1, 'rgba(255,240,200,0)');
+    ctx.fillStyle = halo; ctx.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
+    ctx.fillStyle = '#f8e8b4'; ctx.beginPath(); ctx.arc(mx, my, mr, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#0d1d42'; ctx.beginPath(); ctx.arc(mx - mr * 0.45, my - mr * 0.2, mr * 0.9, 0, TAU); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,240,200,.14)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(mx, my, mr * 1.7 + Math.sin(t) * 1.5, 0, TAU); ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      const y = h * (0.645 + i * 0.022), ww = w * (0.03 + i * 0.012) * (0.7 + 0.3 * Math.sin(t * 2 + i * 2.2));
+      ctx.fillStyle = `rgba(255,238,190,${0.5 - i * 0.06})`; ctx.fillRect(mx - ww, y, ww * 2, 1.4);
+    }
+    // two headlands
+    ctx.fillStyle = '#0c2533';
+    ctx.beginPath(); ctx.ellipse(w * 0.08, h * 0.7, w * 0.3, h * 0.2, 0, Math.PI, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(w * 0.98, h * 0.7, w * 0.24, h * 0.14, 0, Math.PI, TAU); ctx.fill();
+    ctx.fillStyle = '#ffd27e'; ctx.beginPath(); ctx.arc(w * 0.1, h * 0.485, h * 0.013, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#081621'; ctx.fillRect(0, h * 0.7, w, h * 0.3);
+
+    // the slab
+    const S = h * 0.62, bx = w * 0.5 - S / 2, by = h * 0.3, cell = S / 3.3, gap = (S - cell * 3) / 4;
+    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.roundRect(bx - 3, by + 2, S + 6, S + 6, S * 0.1); ctx.fill();
+    ctx.fillStyle = '#131f3b'; ctx.beginPath(); ctx.roundRect(bx, by, S, S, S * 0.09); ctx.fill();
+    ctx.strokeStyle = 'rgba(150,205,215,.35)'; ctx.lineWidth = 1.2; ctx.stroke();
+    const px = (c) => bx + gap + c * (cell + gap) + cell / 2, py = (r) => by + gap + r * (cell + gap) + cell / 2;
+    ctx.fillStyle = 'rgba(3,5,15,.5)';
+    for (let i = 0; i < 9; i++) { ctx.beginPath(); ctx.roundRect(px(i % 3) - cell / 2, py((i / 3) | 0) - cell / 2, cell, cell, cell * 0.27); ctx.fill(); }
+
+    const P = 1.9, n = Math.floor(t / P), u = t / P - n, at = ((n % 4) + 4) % 4, step = STEPS[at];
+    const wait = at === 0 ? 0.3 : 0, k = ease(Math.max(0, Math.min(1, (u - wait) / 0.22)));
+    const size = at === 0 ? ease(Math.min(1, u / 0.2)) : at === 3 ? ease(Math.min(1, (1 - u) / 0.2)) : 1;
+    for (const [c0, r0, kind, c1, r1] of step.tiles) {
+      const merged = step.made && c1 === step.made[0] && r1 === step.made[1];
+      if (merged && k >= 1) continue;
+      stone(ctx, px(c0 + (c1 - c0) * k), py(r0 + (r1 - r0) * k), cell, kind, size);
+    }
+    if (step.made && k >= 1) {
+      const e = Math.min(1, (u - wait - 0.22) / 0.3), x = px(step.made[0]), y = py(step.made[1]);
+      stone(ctx, x, y, cell, step.made[2], 1 + 0.25 * Math.sin(e * Math.PI) * (1 - e * 0.5));
+      if (e < 1) { ctx.strokeStyle = `rgba(255,244,214,${1 - e})`; ctx.lineWidth = 2 * (1 - e) + 0.5; ctx.beginPath(); ctx.arc(x, y, cell * (0.4 + e * 0.7), 0, TAU); ctx.stroke(); }
+    }
+    // the firefly
+    const fx = w * 0.5 + Math.cos(t * 0.9) * S * 0.62, fy = by + S * 0.3 + Math.sin(t * 1.3) * S * 0.3;
+    const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, h * 0.05);
+    fg.addColorStop(0, 'rgba(255,236,160,.95)'); fg.addColorStop(0.3, 'rgba(255,226,140,.35)'); fg.addColorStop(1, 'rgba(255,226,140,0)');
+    ctx.fillStyle = fg; ctx.fillRect(fx - h * 0.05, fy - h * 0.05, h * 0.1, h * 0.1);
   };
 }
 

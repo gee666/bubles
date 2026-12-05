@@ -35,4 +35,14 @@ export const GAMES = [
       return best > 0 ? 'Best: ' + fmt(best) : null;
     },
   },
+  {
+    id: 'moonseed',
+    name: 'Moonseed',
+    tags: ['2048', 'puzzle', 'swipe'],
+    colors: ['#2b4a78', '#1f5a4c', '#6a4585', '#8e3a40', '#f6d58a', '#bfe4e0'],
+    best(store) {
+      const best = store.get('best', 0);
+      return best > 0 ? 'Best: ' + fmt(best) + (store.get('bestRank', 0) >= 11 ? ', and the moon' : '') : null;
+    },
+  },
 ];

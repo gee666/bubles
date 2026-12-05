@@ -26,6 +26,16 @@ A moving wisp melts, flows along its path as a stream and pulls itself together 
 
 It is one 2D canvas. The forest is painted once per screen size and the moving parts are drawn over it. Each fox is a small rig of joints whose poses blend into each other. There are more notes at the top of `games/foxfire/src/main.js`.
 
+### Moonseed
+
+2048 in a cove at night. Swipe or use the arrow keys, and every stone slides that way. Two stones of a kind become one of the next kind. A dewdrop becomes a sprout, then a snail, a mushroom, a bellflower, a moth, a salmon, an owl, a hare, a stag and at 2048 the moon.
+
+Two things are not in the usual game. A firefly settles on one small stone. When that stone joins another, the result is one kind higher than normal, so 8 and 8 make 32. Then the firefly leaves for four moves. The other is the wish. A wish sends any one stone to the sky, where it stays as a star. You start with one, and each new kind of stone from 64 upward brings another, carried down by a falling star. The game ends when no stone can slide and no wish is left.
+
+The cove follows your best stone. The moon starts as a sliver and fills as you go. More stars come out, the northern lights grow, the carvings on the three standing stones begin to glow and the bellflowers light up. When you make the moon stone, its light flies up to the moon in the sky.
+
+The sky and sea are one fragment shader. The land is painted once per screen size on a canvas, and the stones, mist, smoke, grass and fireflies are drawn every frame on another. The picture on each stone is drawn live, so the owl blinks and the moth moves its wings. On a phone held sideways the slab takes the full height and the wish button moves to the corner. The rules are in `games/moonseed/src/rules.js`, apart from all drawing. Add `?debug` to the URL for helpers on `window.__dbg`.
+
 ## How the repo is laid out
 
     index.html              the front page

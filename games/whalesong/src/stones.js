@@ -3,7 +3,7 @@
 // as one stone carrying one knot. A cell is painted once for every way it can
 // be joined to its neighbours and kept as a small picture, so a full well
 // costs a couple of hundred drawImage calls a frame.
-import { SHAPES, BOX } from './rules.js?v=e9bb201e';
+import { SHAPES, BOX } from './rules.js?v=2f20b8a4';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -51,18 +51,18 @@ export function cellPath(g, x, y, cs, mask, inset, rad, ext = 0, notch = false) 
 // joined side, which is why a piece cut by a cleared row still closes: the cut
 // cell simply becomes an end. Paths are in a unit cell and drawn for one
 // canonical set of joined sides, then turned.
-const A = 0.17, C = 0.5, E = 0.08;
+const A = 0.13, C = 0.5, E = 0.08;
 const CANON = [
   // [joined sides, strands]; each strand is a list of cubic segments, the first point is the start
-  [0, [[[C - 0.25, C], [C - 0.25, C - 0.33, C + 0.25, C - 0.33, C + 0.25, C], [C + 0.25, C + 0.33, C - 0.25, C + 0.33, C - 0.25, C]]]],
+  [0, [[[C - 0.2, C], [C - 0.2, C - 0.27, C + 0.2, C - 0.27, C + 0.2, C], [C + 0.2, C + 0.27, C - 0.2, C + 0.27, C - 0.2, C]]]],
   // an end: joined above, the band comes down, swells and turns back
-  [1, [[[C - A, -E], [C - A, 0.26, C - 0.33, 0.36, C - 0.33, 0.6], [C - 0.33, 0.8, C - 0.15, 0.87, C, 0.87], [C + 0.15, 0.87, C + 0.33, 0.8, C + 0.33, 0.6], [C + 0.33, 0.36, C + A, 0.26, C + A, -E]]]],
+  [1, [[[C - A, -E], [C - A, 0.26, C - 0.26, 0.36, C - 0.26, 0.58], [C - 0.26, 0.74, C - 0.12, 0.8, C, 0.8], [C + 0.12, 0.8, C + 0.26, 0.74, C + 0.26, 0.58], [C + 0.26, 0.36, C + A, 0.26, C + A, -E]]]],
   // straight through, above to below: the strands change sides
   [5, [[[C + A, -E], [C + A, 0.36, C - A, 0.64, C - A, 1 + E]], [[C - A, -E], [C - A, 0.36, C + A, 0.64, C + A, 1 + E]]]],
   // a turn, above to the right: the strands cross on the way round
-  [3, [[[C + A, -E], [C + A, 0.44, 0.56, C + A, 1 + E, C + A]], [[C - A, -E], [C - A, 0.22, 0.78, C - A, 1 + E, C - A]]]],
+  [3, [[[C + A, -E], [C + A, 0.46, 0.54, C + A, 1 + E, C + A]], [[C - A, -E], [C - A, 0.26, 0.74, C - A, 1 + E, C - A]]]],
   // three ways, all but below
-  [11, [[[-E, C + A], [0.3, C + A + 0.13, 0.7, C + A + 0.13, 1 + E, C + A]], [[-E, C - A], [0.2, C - A, C - A, 0.2, C - A, -E]], [[C + A, -E], [C + A, 0.2, 0.8, C - A, 1 + E, C - A]]]],
+  [11, [[[-E, C + A], [0.3, C + A + 0.1, 0.7, C + A + 0.1, 1 + E, C + A]], [[-E, C - A], [0.2, C - A, C - A, 0.2, C - A, -E]], [[C + A, -E], [C + A, 0.2, 0.8, C - A, 1 + E, C - A]]]],
   // four ways
   [15, [[[-E, C - A], [0.2, C - A, C - A, 0.2, C - A, -E]], [[C + A, -E], [C + A, 0.2, 0.8, C - A, 1 + E, C - A]], [[1 + E, C + A], [0.8, C + A, C + A, 0.8, C + A, 1 + E]], [[C - A, 1 + E], [C - A, 0.8, 0.2, C + A, -E, C + A]]]],
 ];
@@ -112,12 +112,12 @@ export function createStones() {
     }
     // the knot's light lies on the stone around it
     const lg = g.createRadialGradient(o + dev / 2, o + dev / 2, 0, o + dev / 2, o + dev / 2, dev * 0.62);
-    lg.addColorStop(0, `hsla(${c.h},80%,60%,.34)`); lg.addColorStop(1, `hsla(${c.h},80%,60%,0)`);
+    lg.addColorStop(0, `hsla(${c.h},80%,60%,.22)`); lg.addColorStop(1, `hsla(${c.h},80%,60%,0)`);
     g.fillStyle = lg; g.fillRect(0, 0, size, size);
     g.lineWidth = d * 2.2;
     g.strokeStyle = hsl(c, -14, 0.6); path(-d, -d); g.stroke();
     g.strokeStyle = `hsla(${c.h},60%,70%,.3)`; path(d, d); g.stroke();
-    knot(g, mask, o, o, dev, [[0.17, hsl(c, -12, 0.92)], [0.105, `hsla(${c.h},${c.s + 34}%,${c.l + 36}%,1)`], [0.036, `hsla(${c.h},100%,90%,.9)`]]);
+    knot(g, mask, o, o, dev, [[0.125, hsl(c, -9, 0.8)], [0.075, `hsla(${c.h},${c.s + 26}%,${c.l + 27}%,1)`], [0.026, `hsla(${c.h},90%,84%,.5)`]]);
     g.restore();
     g.lineWidth = Math.max(1.2, dev * 0.05); g.strokeStyle = hsl(c, -15, 0.96); path(); g.stroke();
     return cv;
@@ -131,7 +131,7 @@ export function createStones() {
     gr.addColorStop(0, `hsla(${h},90%,70%,.36)`); gr.addColorStop(0.4, `hsla(${h},90%,64%,.14)`); gr.addColorStop(1, `hsla(${h},90%,60%,0)`);
     g.fillStyle = gr; g.fillRect(0, 0, size, size);
     g.save(); g.beginPath(); g.rect(m - dev / 2, m - dev / 2, dev, dev); g.clip();
-    knot(g, mask, m - dev / 2, m - dev / 2, dev, [[0.16, `hsla(${h},100%,74%,.35)`], [0.09, `hsla(${h},100%,90%,.95)`]]);
+    knot(g, mask, m - dev / 2, m - dev / 2, dev, [[0.12, `hsla(${h},100%,74%,.3)`], [0.065, `hsla(${h},100%,88%,.9)`]]);
     g.restore();
     return cv;
   }

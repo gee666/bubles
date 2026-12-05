@@ -12,7 +12,7 @@
 // place is stamped onto `board`, a canvas the size of the picture, and costs
 // nothing after that.
 
-import { makeCut, pieceOutline, REACH } from './cut.js?v=c73f480e';
+import { makeCut, pieceOutline, REACH } from './cut.js?v=8d3b2d71';
 
 const TRAY = 0, LOOSE = 1, HOME = 2, HELD = 3;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -238,23 +238,24 @@ export function createTable(canvas, hooks) {
     return best;
   }
 
-  function grab(id, x, y, gx, gy, s, finger, pid) {
+  function grab(id, x, y, gx, gy, s, lifts, pid) {
     P.st[id] = HELD;
-    held = { id, x, y, gx, gy, s, lift: 0, finger, t0: performance.now() };
+    held = { id, x, y, gx, gy, s, lift: 0, lifts, t0: performance.now() };
     gest = { type: 'drag', pid };
     if (hooks.pick) hooks.pick();
     need = true;
   }
 
-  // Where the held piece is drawn. A finger hides what is under it, so the
-  // piece rides a little above the finger, less so as it nears the tape.
+  // Where the held piece is drawn. A piece pulled off the tape by a finger
+  // rides a little above it, so it can be seen, less so as it nears the tape.
+  // A piece picked up from the table stays exactly where the finger took it.
   function heldSpot(h) {
     const cx = h.x - (h.gx - P.pw / 2) * h.s, cy = h.y - h.lift - (h.gy - P.ph / 2) * h.s;
     return { cx, cy, x: cx - (P.pw / 2) * h.s, y: cy - (P.ph / 2) * h.s };
   }
   function heldStep(dt) {
     const h = held, far = tray.vert ? tray.x - h.x : tray.y - h.y;
-    const liftTo = h.finger ? 46 * smooth(0, 70, gone < 1 ? far : 999) : 0;
+    const liftTo = h.lifts ? 46 * smooth(0, 70, gone < 1 ? far : 999) : 0;
     const k = 1 - Math.pow(0.0001, dt / 260);
     h.lift += (liftTo - h.lift) * k;
     const sp = heldSpot(h);
@@ -345,7 +346,7 @@ export function createTable(canvas, hooks) {
     if (id >= 0) {
       const [wx, wy] = toWorld(p.x, p.y);
       P.order.splice(P.order.indexOf(id), 1);
-      grab(id, p.x, p.y, clamp(wx - P.xs[id], 0, P.pw), clamp(wy - P.ys[id], 0, P.ph), cam.z, finger, e.pointerId);
+      grab(id, p.x, p.y, wx - P.xs[id], wy - P.ys[id], cam.z, false, e.pointerId);
     } else {
       gest = { type: 'pan', pid: e.pointerId, x0: p.x, y0: p.y, far: false, t0: e.timeStamp };
       camTo = null;

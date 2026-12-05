@@ -36,6 +36,16 @@ The cove follows your best stone. The moon starts as a sliver and fills as you g
 
 The sky and sea are one fragment shader. The land is painted once per screen size on a canvas, and the stones, mist, smoke, grass and fireflies are drawn every frame on another. The picture on each stone is drawn live, so the owl blinks and the moth moves its wings. On a phone held sideways the slab takes the full height and the wish button moves to the corner. The rules are in `games/moonseed/src/rules.js`, apart from all drawing. Add `?debug` to the URL for helpers on `window.__dbg`.
 
+### Whalesong
+
+The old falling-block game on the floor of a night sea. Carved stones sink into a well ten wide and twenty deep. A full row leaves as lights, which climb to the surface and stay in the sky as stars. The rules are the usual ones: seven shapes from a shuffled bag, wall kicks, a kept stone, three stones shown ahead, and the standard scores and speeds.
+
+The whale is the part that is not in the old game. Cleared rows fill a shell of ten chambers, and four rows at once fill six of them. When the shell is full you can call the whale. It swims past behind the well, and its song shakes every stone straight down into the holes under it. Any rows that fill up that way are cleared too.
+
+On a phone, drag sideways to slide a stone and tap to turn it. Drag down to sink it, flick down to drop it, flick up to keep it. The shell and the kept stone are also buttons. On a keyboard the arrows move and turn, Space drops, C keeps, Z turns the other way, S calls the whale and P pauses. The well is saved after every stone.
+
+The water and sky are a fragment shader, and the colour of the water changes with each level. The rocks, standing stones and the island with its lighthouse are painted once per screen size. The kelp, jellyfish, fish, bubbles and the whale are drawn every frame. The cells of one piece are drawn joined as a single stone, and stay joined until a cleared row or the song parts them. The rules are in `games/whalesong/src/rules.js`, apart from all drawing. Add `?debug` to the URL for helpers on `window.__dbg`.
+
 ## How the repo is laid out
 
     index.html              the front page
@@ -60,7 +70,7 @@ Serve the repo root with any static server and open http://localhost:8000/.
 
 Before committing, run `node tools/stamp.mjs`. It hashes the front page and each game and puts the hash on their module URLs, so browsers fetch new code after a deployment. It also writes the hash to `version.json` next to each page. An open game checks that file when you come back to it. If the hash is newer it reloads itself, or during a game it shows a note you can tap.
 
-Add `?debug` to the Bubbles or Foxfire URL for a few console helpers on `window.__dbg`.
+Add `?debug` to a game's URL for a few console helpers on `window.__dbg`.
 
 ## Adding a game
 

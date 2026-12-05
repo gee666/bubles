@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Whalesong · Mini Games Collection</title>
+<meta name="description" content="The old falling-block game in a night sea. Carved stones sink into a well, full rows rise as lights, and a whale sings the stones into place.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Ccircle cx=%2716%27 cy=%2716%27 r=%2715%27 fill=%27%230b1a38%27/%3E%3Cpath d=%27M16 16a3 3 0 1 1 3 3a6 6 0 1 1-6-6a9 9 0 1 1 9 9%27 fill=%27none%27 stroke=%27%239cf0e6%27 stroke-width=%272.4%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#050a1c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mini Games">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: #050a1c; overflow: hidden; touch-action: none; }
+  body { font-family: 'Caveat', 'Segoe Print', cursive; color: #e6eef2; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  canvas#water, canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #grain, #vig { position: fixed; inset: 0; pointer-events: none; }
+  #grain { inset: -50%; mix-blend-mode: overlay; opacity: .2;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #vig { background: radial-gradient(ellipse at 50% 46%, rgba(2,5,14,0) 58%, rgba(2,5,14,.55) 100%); }
+  #safe { position: fixed; left: 0; bottom: 0; width: 0; height: 0; visibility: hidden; padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); }
+
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 14px; pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.85); }
+  #hud .fade { opacity: 0; transition: opacity .8s; }
+  #hud.on .fade { opacity: 1; }
+  #hud:not(.on) .fade { pointer-events: none; }
+  #score { font-size: 42px; font-weight: 700; line-height: .9; transition: transform .25s cubic-bezier(.3,1.6,.5,1); transform-origin: left center; }
+  #score.bump { transform: scale(1.16); }
+  #sub, #best { font-size: 19px; opacity: .78; line-height: 1.05; white-space: nowrap; }
+  #best { opacity: .55; transition: opacity .4s, color .4s; }
+  #best.say { opacity: 1; color: #ffe9b0; }
+  #hud .right { display: flex; }
+  #hud button { pointer-events: auto; font: inherit; font-size: 24px; line-height: 1; color: inherit; background: rgba(8,18,34,.55); border: 1.5px solid rgba(200,230,240,.4); border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; width: 44px; height: 44px; margin-left: 8px; padding: 0; cursor: pointer; transition: background .2s, transform .2s, opacity .3s; touch-action: manipulation; }
+  #hud button svg { display: block; margin: auto; opacity: .9; }
+  #hud button:hover { background: rgba(200,230,240,.18); transform: scale(1.08); }
+  #hud button.off { opacity: .45; text-decoration: line-through; }
+  #upd { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: none; font-size: 20px; padding: 3px 16px 5px; color: #0c1620; background: #e6eef2; border-radius: 18px; cursor: pointer; box-shadow: 0 3px 14px rgba(0,0,0,.5); white-space: nowrap; z-index: 3; }
+  #upd.on { display: block; }
+
+  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity .9s; text-shadow: 0 2px 16px rgba(0,0,0,.95); touch-action: manipulation;
+    background: radial-gradient(ellipse at 50% 55%, rgba(3,7,20,.93) 0%, rgba(3,7,20,.86) 38%, rgba(3,7,20,.2) 84%); }
+  .panel.on { opacity: 1; pointer-events: auto; }
+  .panel h1 { font: italic 600 clamp(56px, 15vw, 140px)/1.1 'Cormorant Garamond', Georgia, serif; margin: 0 0 4px; letter-spacing: .01em;
+    background: linear-gradient(100deg, #eafcff 6%, #9cf0e6 30%, #ffe2a0 54%, #f5a58f 76%, #d9c8ff 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: sheen 12s ease-in-out infinite alternate; filter: drop-shadow(0 4px 22px rgba(0,0,0,.7)); text-shadow: none; padding: 0 .14em .12em; }
+  @keyframes sheen { to { background-position: 100% 0; } }
+  .panel h2 { font: italic 600 clamp(40px, 8vw, 76px)/1 'Cormorant Garamond', Georgia, serif; margin: 0 0 8px; }
+  .panel p { font-size: clamp(20px, 3vw, 27px); margin: 4px 0; max-width: 25em; line-height: 1.15; }
+  .panel p.dim { opacity: .78; }
+  .panel button { margin-top: 22px; font: inherit; font-size: 32px; font-weight: 700; color: #0c1620; background: #f0e6cf; border: 0; padding: 6px 38px 9px; border-radius: 46% 54% 52% 48% / 60% 55% 45% 40%; cursor: pointer; box-shadow: 0 4px 22px rgba(0,0,0,.5), 0 0 34px rgba(150,240,230,.25); transition: transform .2s; touch-action: manipulation; }
+  .panel button:hover { transform: scale(1.06) rotate(-1.5deg); }
+  .panel button.quiet { font-size: 24px; font-weight: 500; margin-top: 12px; padding: 5px 22px 8px; background: none; color: inherit; border: 1.5px solid rgba(230,238,242,.4); box-shadow: none; }
+  .float { position: fixed; pointer-events: none; font-size: 34px; font-weight: 700; transform: translate(-50%,-50%); animation: up 1.4s ease-out forwards; text-shadow: 0 1px 10px rgba(0,0,0,.9); z-index: 2; white-space: nowrap; }
+  .float.big { font: italic 600 46px/1 'Cormorant Garamond', Georgia, serif; color: #ffe9b0; }
+  @keyframes up { 0% { opacity: 0; margin-top: 10px; } 15% { opacity: 1; } 100% { opacity: 0; margin-top: -70px; } }
+  @media (max-width: 560px) {
+    #hud { padding: 6px 8px; }
+    #score { font-size: 34px; }
+    #sub, #best { font-size: 16px; }
+    #hud button { margin-left: 6px; }
+  }
+  @media (max-height: 480px) {
+    #score { font-size: 30px; }
+    #sub, #best { font-size: 15px; }
+    .panel { padding: 8px 24px; }
+    .panel h1 { font-size: 54px; line-height: 1; }
+    .panel h2 { font-size: 40px; }
+    .panel p { font-size: 18px; margin: 2px 0; max-width: 34em; }
+    .panel button { margin-top: 8px; font-size: 25px; }
+    .panel button.quiet { margin-top: 6px; font-size: 20px; }
+  }
+  @supports (padding: env(safe-area-inset-top)) { #hud { padding-top: calc(8px + env(safe-area-inset-top)); padding-left: calc(10px + env(safe-area-inset-left)); padding-right: calc(10px + env(safe-area-inset-right)); } }
+  @media (prefers-reduced-motion: reduce) { .panel h1 { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="water"></canvas>
+<canvas id="view"></canvas>
+<div id="grain"></div>
+<div id="vig"></div>
+<div id="safe"></div>
+
+<div id="hud">
+  <div class="fade"><div id="score">0</div><div id="sub"></div><div id="best" role="status"></div></div>
+  <div class="right">
+    <button id="home" title="All games" aria-label="All games"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="5.5" cy="5.5" r="3.4"/><circle cx="14.5" cy="5.5" r="3.4"/><circle cx="5.5" cy="14.5" r="3.4"/><circle cx="14.5" cy="14.5" r="3.4"/></svg></button>
+    <button id="snd" title="Sound" aria-label="Sound">&#9834;</button>
+    <button id="pause" class="fade" title="Rest" aria-label="Rest"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><rect x="4.5" y="3.5" width="3.8" height="13" rx="1.6"/><rect x="11.7" y="3.5" width="3.8" height="13" rx="1.6"/></svg></button>
+  </div>
+</div>
+
+<div id="title" class="panel on">
+  <h1>Whalesong</h1>
+  <p class="dim">Fill the rows. The whale will help.</p>
+  <button id="begin">Begin</button>
+  <button id="fresh" class="quiet" hidden>New game</button>
+</div>
+
+<div id="rest" class="panel">
+  <h2>Resting</h2>
+  <button id="resume">Carry on</button>
+  <button id="again" class="quiet">Start over</button>
+</div>
+
+<div id="end" class="panel">
+  <h2>The well is full</h2>
+  <p id="endText"></p>
+  <p class="dim" id="endBest"></p>
+  <button id="replay">Play again</button>
+</div>
+
+<div id="upd">A newer version is out. Tap to load it.</div>
+
+<script type="module" src="src/main.js?v=6aac1bbf"></script>
+<script>
+// Loads the new game after a deployment. tools/stamp.mjs writes the same hash
+// into the module URL above and into version.json. The page asks for
+// version.json past every cache when it is opened or brought back to the front,
+// and if the hash there is not its own it loads itself again under a new URL,
+// which no cache has a copy of. During a game it only offers to.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mine = (/[?&]v=([0-9a-f]+)/.exec(document.querySelector('script[type=module]').src) || [])[1], next = null;
+  var q = new URLSearchParams(location.search), came = q.get('v');
+  if (came) {
+    // we were sent here for a version and did not get it: do not try that one again
+    if (came !== mine) try { sessionStorage.setItem('mini-games:whalesong:failed', came); } catch (e) {}
+    q.delete('v'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  function go() {
+    try { if (sessionStorage.getItem('mini-games:whalesong:failed') === next) return; } catch (e) {}
+    var p = new URLSearchParams(location.search); p.set('v', next);
+    location.replace(location.pathname + '?' + p + location.hash);
+  }
+  function check() {
+    if (!mine || document.hidden) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === mine) return;
+      next = j.v;
+      // the well is saved after every stone, so a reload loses little; still, ask first in the middle of a game
+      if ($('hud').classList.contains('on') && !$('end').classList.contains('on')) $('upd').classList.add('on'); else go();
+    }).catch(function () {});
+  }
+  $('upd').onclick = go;
+  $('home').onclick = function () { location.href = '../../'; };
+  addEventListener('pageshow', check);
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 5 * 60 * 1000);
+})();
+// the whole collection installs as one app; the worker lives at the site root
+if ('serviceWorker' in navigator) addEventListener('load', function () {
+  navigator.serviceWorker.register('../../sw.js', { scope: '../../' }).catch(function () {});
+});
+</script>
+</body>
+</html>

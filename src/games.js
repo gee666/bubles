@@ -45,4 +45,14 @@ export const GAMES = [
       return best > 0 ? 'Best: ' + fmt(best) + (store.get('bestRank', 0) >= 11 ? ', and the moon' : '') : null;
     },
   },
+  {
+    id: 'whalesong',
+    name: 'Whalesong',
+    tags: ['blocks', 'classic', 'calm'],
+    colors: ['#3aa7a9', '#e7b63f', '#9d7fd6', '#5aa870', '#e2705f', '#4f84dc'],
+    best(store) {
+      const best = store.get('best', 0);
+      return best > 0 ? 'Best: ' + fmt(best) : null;
+    },
+  },
 ];

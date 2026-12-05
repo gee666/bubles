@@ -9,7 +9,7 @@ export function artFor(game) {
   return (ART[game.id] || plain)(game);
 }
 
-const ART = { bubbles, foxfire, moonseed };
+const ART = { bubbles, foxfire, moonseed, whalesong };
 
 // ------------------------------------------------------------- Bubbles
 // A little board of orbs hanging in a dusk sky. The guide dots sweep, a shot
@@ -366,6 +366,83 @@ function moonseed() {
     const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, h * 0.05);
     fg.addColorStop(0, 'rgba(255,236,160,.95)'); fg.addColorStop(0.3, 'rgba(255,226,140,.35)'); fg.addColorStop(1, 'rgba(255,226,140,0)');
     ctx.fillStyle = fg; ctx.fillRect(fx - h * 0.05, fy - h * 0.05, h * 0.1, h * 0.1);
+  };
+}
+
+// ------------------------------------------------------------- Whalesong
+// A well of carved stones on the floor of a night sea. A stone sinks into the
+// last gap, two rows go up as lights, and a whale passes behind it all.
+function whalesong() {
+  const COL = ['#3aa7a9', '#e7b63f', '#9d7fd6', '#5aa870', '#e2705f', '#4f84dc', '#ea8f3a'];
+  const ROWS = [[0, 1, 1, 4, 5, 5, 2, -1], [0, 3, 3, 4, 4, 6, 2, -1], [-1, 3, -1, -1, 6, 6, -1, -1]];
+  const ease = (x) => x * x * (3 - 2 * x), cl = (x) => Math.max(0, Math.min(1, x));
+  const lights = Array.from({ length: 16 }, (_, i) => ({ c: i % 8, r: (i / 8) | 0, side: Math.sin(i * 7.3), end: (i * 0.618) % 1 }));
+
+  function stone(ctx, x, y, s, k, a, lit) {
+    ctx.globalAlpha = a; ctx.fillStyle = COL[k];
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x + s * 0.05, y + s * 0.05, s * 0.9, s * 0.9, s * 0.26) : ctx.rect(x + s * 0.05, y + s * 0.05, s * 0.9, s * 0.9); ctx.fill();
+    ctx.strokeStyle = 'rgba(8,14,34,.7)'; ctx.lineWidth = Math.max(1, s * 0.07); ctx.stroke();
+    ctx.strokeStyle = `rgba(255,255,255,${0.4 + lit * 0.6})`; ctx.lineWidth = Math.max(1, s * 0.08);
+    ctx.beginPath(); ctx.arc(x + s / 2, y + s / 2, s * 0.17, 0.5, 5.2); ctx.stroke();
+    if (lit > 0) { ctx.globalAlpha = a * lit * 0.7; ctx.fillStyle = '#fff'; ctx.fill(); ctx.beginPath(); ctx.arc(x + s / 2, y + s / 2, s * 0.5, 0, TAU); ctx.globalAlpha = a * lit * 0.3; ctx.fill(); }
+    ctx.globalAlpha = 1;
+  }
+
+  return function draw(ctx, w, h, t) {
+    const surf = h * 0.17, cyc = (t % 7) / 7 * 7;
+    let gr = ctx.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#070a1e'); gr.addColorStop(surf / h - 0.001, '#10203c'); gr.addColorStop(surf / h, '#11566a'); gr.addColorStop(0.6, '#0b2a52'); gr.addColorStop(1, '#070a22');
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, w, h);
+    // moon, and its light falling through the water
+    const mx = w * 0.24, my = surf * 0.5;
+    ctx.fillStyle = 'rgba(244,236,208,.12)'; ctx.beginPath(); ctx.arc(mx, my, surf * 0.5, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#f2ecd0'; ctx.beginPath(); ctx.arc(mx, my, surf * 0.27, 0, TAU); ctx.fill();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const a = -0.5 + i * 0.3 + Math.sin(t * 0.2 + i) * 0.06, len = h * 1.1, wd = 0.05 + 0.03 * Math.sin(i * 2.1);
+      gr = ctx.createLinearGradient(mx, surf, mx + Math.sin(a) * len, surf + Math.cos(a) * len);
+      gr.addColorStop(0, `rgba(120,220,210,${0.13 + 0.05 * Math.sin(t * 0.5 + i * 1.3)})`); gr.addColorStop(0.8, 'rgba(120,220,210,0)');
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(mx + i * 6 - 12, surf); ctx.lineTo(mx + Math.sin(a - wd) * len, surf + Math.cos(a - wd) * len); ctx.lineTo(mx + Math.sin(a + wd) * len, surf + Math.cos(a + wd) * len); ctx.fill();
+    }
+    ctx.restore();
+    // the whale
+    const L = w * 0.62, wx = w * 1.15 - ((t * 0.035) % 1) * (w * 1.3 + L), wy = h * 0.47 + Math.sin(t * 0.3) * h * 0.02, wag = Math.sin(t * 1.4) * L * 0.035;
+    ctx.fillStyle = '#1f456e'; ctx.beginPath(); ctx.moveTo(wx, wy);
+    ctx.bezierCurveTo(wx + L * 0.1, wy - L * 0.17, wx + L * 0.5, wy - L * 0.16, wx + L * 0.86, wy - L * 0.02 + wag * 0.6);
+    ctx.quadraticCurveTo(wx + L * 0.93, wy - L * 0.12 + wag, wx + L, wy - L * 0.16 + wag); ctx.quadraticCurveTo(wx + L * 0.95, wy + wag, wx + L, wy + L * 0.12 + wag);
+    ctx.quadraticCurveTo(wx + L * 0.92, wy + L * 0.06 + wag, wx + L * 0.86, wy + L * 0.02 + wag * 0.6);
+    ctx.bezierCurveTo(wx + L * 0.5, wy + L * 0.2, wx + L * 0.1, wy + L * 0.2, wx, wy); ctx.fill();
+    ctx.strokeStyle = 'rgba(244,236,208,.8)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(wx + L * 0.12, wy + L * 0.02, L * 0.014, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    for (let i = 0; i < 9; i++) { ctx.fillStyle = `rgba(170,245,235,${0.3 + 0.3 * Math.max(0, Math.sin(t * 3 - i * 0.6))})`; ctx.beginPath(); ctx.arc(wx + L * (0.2 + i * 0.065), wy - L * 0.045 + Math.sin(i * 1.7) * L * 0.012, L * 0.009, 0, TAU); ctx.fill(); }
+    // the surface
+    ctx.strokeStyle = 'rgba(200,245,240,.6)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (let x = 0; x <= w + 6; x += 6) { const y = surf + Math.sin(x * 0.05 + t * 0.7) * 1.4; if (x) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke();
+    // sea bed
+    ctx.fillStyle = '#0b1830'; ctx.beginPath(); ctx.moveTo(0, h);
+    for (let x = 0; x <= w + 8; x += 8) ctx.lineTo(x, h * 0.93 + Math.sin(x * 0.02 + 1) * h * 0.02); ctx.lineTo(w, h); ctx.fill();
+    // the well
+    const s = Math.round(h * 0.085), bw = s * 8, bx = Math.round((w - bw) / 2), floor = Math.round(h * 0.94), top = floor - s * 7.4;
+    ctx.fillStyle = 'rgba(3,7,22,.5)'; ctx.fillRect(bx, top, bw, floor - top);
+    ctx.fillStyle = '#213f68'; ctx.fillRect(bx - s * 0.3, top - s * 0.2, s * 0.3, floor - top + s * 0.4); ctx.fillRect(bx + bw, top - s * 0.2, s * 0.3, floor - top + s * 0.4); ctx.fillRect(bx - s * 0.5, floor, bw + s, s * 0.3);
+    // one turn of the little story: 0 to 2.6 the stone sinks, then the rows flare and rise, then new rows come
+    const fall = ease(cl(cyc / 2.6)), flare = cl((cyc - 2.6) / 0.5), gone = cyc > 3.1, back = cl((cyc - 5.6) / 1.2), drop = gone ? Math.min(2, (cyc - 3.1) * (cyc - 3.1) * 9) : 0;
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) {
+      const k = ROWS[r][c];
+      if (k < 0) continue;
+      if (r < 2) { if (!gone) stone(ctx, bx + c * s, floor - (r + 1) * s, s, k, 1, flare); else if (back > 0) stone(ctx, bx + c * s, floor - (r + 1) * s, s, k, back, 0); }
+      else stone(ctx, bx + c * s, floor - (r + 1 - drop) * s, s, k, gone ? 1 - back : 1, 0);
+    }
+    if (!gone) for (let r = 0; r < 2; r++) stone(ctx, bx + 7 * s, floor - (r + 1) * s - (1 - fall) * (floor - top - s), s, 0, 1, Math.max(flare, fall < 1 ? 0.2 : 0));
+    if (gone && back < 1) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (const l of lights) {
+        const u = cl((cyc - 3.1 - l.c * 0.04) / 2), e = ease(u), x0 = bx + (l.c + 0.5) * s, y0 = floor - (l.r + 0.5) * s, x1 = w * (0.08 + l.end * 0.84), y1 = surf * (0.2 + l.end * 0.5);
+        const x = x0 + (x1 - x0) * e + Math.sin(u * Math.PI) * l.side * s * 2, y = y0 + (y1 - y0) * e, a = u < 1 ? 1 : 1 - back;
+        ctx.fillStyle = `rgba(255,236,170,${0.25 * a})`; ctx.beginPath(); ctx.arc(x, y, s * 0.3, 0, TAU); ctx.fill();
+        ctx.fillStyle = `rgba(255,250,220,${a})`; ctx.beginPath(); ctx.arc(x, y, Math.max(1.2, s * 0.09), 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+    }
   };
 }
 

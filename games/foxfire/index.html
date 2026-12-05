@@ -45,7 +45,7 @@
   #upd.on { display: block; }
 
   .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity .9s; text-shadow: 0 2px 16px rgba(0,0,0,.95);
-    background: radial-gradient(ellipse at 50% 55%, rgba(4,9,18,.93) 0%, rgba(4,9,18,.87) 36%, rgba(4,9,18,.22) 82%); }
+    background: radial-gradient(ellipse at 50% 55%, rgba(4,9,18,.82) 0%, rgba(4,9,18,.6) 34%, rgba(4,9,18,.08) 78%); }
   .panel.on { opacity: 1; pointer-events: auto; }
   .panel h1 { font: italic 600 clamp(70px, 16vw, 150px)/1.1 'Cormorant Garamond', Georgia, serif; margin: 0 0 4px; letter-spacing: .01em;
     background: linear-gradient(100deg, #fff3d6 8%, #ffc98a 34%, #ff9c7a 52%, #a7e6d6 78%, #e6f2ff 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -54,12 +54,13 @@
   .panel h2 { font: italic 600 clamp(40px, 8vw, 78px)/1 'Cormorant Garamond', Georgia, serif; margin: 0 0 8px; }
   .panel p { font-size: clamp(21px, 3vw, 28px); margin: 4px 0; max-width: 27em; line-height: 1.15; }
   .panel p.dim { opacity: .78; }
+  #endText { font-size: clamp(44px, 9vw, 72px); font-weight: 700; line-height: 1; }
   .panel button { margin-top: 24px; font: inherit; font-size: 32px; font-weight: 700; color: #0c1620; background: #f0e6cf; border: 0; padding: 6px 38px 9px; border-radius: 46% 54% 52% 48% / 60% 55% 45% 40%; cursor: pointer; box-shadow: 0 4px 22px rgba(0,0,0,.5), 0 0 34px rgba(255,190,120,.25); transition: transform .2s; }
   .panel button:hover { transform: scale(1.06) rotate(-1.5deg); }
   .panel button.quiet { font-size: 24px; font-weight: 500; margin-top: 12px; padding: 2px 22px 5px; background: none; color: inherit; border: 1.5px solid rgba(230,238,242,.4); box-shadow: none; }
   .float { position: fixed; pointer-events: none; font-size: 36px; font-weight: 700; transform: translate(-50%,-50%); animation: up 1.3s ease-out forwards; text-shadow: 0 1px 10px rgba(0,0,0,.9); z-index: 2; }
   @keyframes up { 0% { opacity: 0; margin-top: 10px; } 15% { opacity: 1; } 100% { opacity: 0; margin-top: -70px; } }
-  #note { position: fixed; left: 50%; bottom: 9vh; transform: translate(-50%, 10px); font-size: clamp(22px, 3vw, 28px); padding: 4px 20px 7px; background: rgba(8,18,26,.72); border: 1.5px solid rgba(200,225,235,.25); border-radius: 22px 26px 22px 20px; opacity: 0; transition: opacity .6s, transform .6s; pointer-events: none; text-align: center; max-width: 88vw; }
+  #note { position: fixed; left: 50%; bottom: calc(5px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 10px); font-size: clamp(18px, 2.6vw, 24px); line-height: 1; white-space: nowrap; padding: 2px 16px 5px; background: rgba(8,18,26,.72); border: 1.5px solid rgba(200,225,235,.25); border-radius: 22px 26px 22px 20px; opacity: 0; transition: opacity .6s, transform .6s; pointer-events: none; text-align: center; max-width: 88vw; }
   #note.on { opacity: 1; transform: translate(-50%, 0); }
   @media (max-width: 560px) {
     #hud { padding: 8px 10px; }
@@ -97,22 +98,21 @@
 
 <div id="title" class="panel on">
   <h1>Foxfire</h1>
-  <p>Tap a wisp, then an empty place it can flow to.</p>
-  <p class="dim">Five or more of a kind in a row, any direction, fly off as fireflies.<br>Each move that frees no one wakes three more buds.<br>The pale moon wisp fits any colour.</p>
+  <p>Line up five of a kind.</p>
   <button id="begin">Begin</button>
-  <button id="fresh" class="quiet" hidden>Start a new game</button>
+  <button id="fresh" class="quiet" hidden>New game</button>
 </div>
 
 <div id="end" class="panel">
-  <h2 id="endTitle">The clearing is full</h2>
+  <h2 id="endTitle">No room left</h2>
   <p id="endText"></p>
   <p class="dim" id="endBest"></p>
   <button id="replay">Play again</button>
 </div>
 
-<div id="upd">A newer version is out. Tap to load it.</div>
+<div id="upd">New version, tap to load</div>
 
-<script type="module" src="src/main.js?v=f1027e0b"></script>
+<script type="module" src="src/main.js?v=0117a0c4"></script>
 <script>
 // Loads the new game after a deployment. tools/stamp.mjs writes the same hash
 // into the module URL above and into version.json. The page asks for

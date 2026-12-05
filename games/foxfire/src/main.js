@@ -9,13 +9,13 @@
 // Everything is drawn on one 2D canvas, back to front: forest, the foxes
 // behind the board, the board, wisps, the foxes in front, leaves and lights.
 // Add ?debug to the URL for a few helpers on window.__dbg.
-import { N, KINDS, WILD, idx, col, row, findPath, reachable, findLines, points, emptyCells } from './rules.js?v=f1027e0b';
-import { createForest } from './forest.js?v=f1027e0b';
-import { createFoxes, sheet } from './fox.js?v=f1027e0b';
-import { createWisps, smoothPath, PAL } from './wisps.js?v=f1027e0b';
-import { createSound } from './audio.js?v=f1027e0b';
-import { gameStorage } from '../../../shared/storage.js?v=f1027e0b';
-import { soundPanel } from '../../../shared/sound-panel.js?v=f1027e0b';
+import { N, KINDS, WILD, idx, col, row, findPath, reachable, findLines, points, emptyCells } from './rules.js?v=0117a0c4';
+import { createForest } from './forest.js?v=0117a0c4';
+import { createFoxes, sheet } from './fox.js?v=0117a0c4';
+import { createWisps, smoothPath, PAL } from './wisps.js?v=0117a0c4';
+import { createSound } from './audio.js?v=0117a0c4';
+import { gameStorage } from '../../../shared/storage.js?v=0117a0c4';
+import { soundPanel } from '../../../shared/sound-panel.js?v=0117a0c4';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -236,7 +236,7 @@ function clearLines(lines, done) {
   $('score').classList.add('bump'); setTimeout(() => $('score').classList.remove('bump'), 260);
   while (invited < FOX_AT.length && score >= FOX_AT[invited]) {
     invited++;
-    if (foxes.invite()) after(0.9, () => { note('A fox has come to the clearing.'); sound.fox(); });
+    if (foxes.invite()) after(0.9, () => { note('A fox came'); sound.fox(); });
   }
   hud();
   after(n * 0.055 + 0.34, done);
@@ -261,6 +261,8 @@ function grow() {
 function settle() {
   if (!emptyCells(board).length) { over(); return; }
   if (!next.length) pickNext();
+  // the one rule the picture does not show, said once, when the first moon wisp buds
+  if (next.some((b) => b.kind === WILD) && !store.get('moonTold', false)) { store.set('moonTold', true); note('Moon wisp fits any colour'); }
   phase = 'idle'; findLinks(); hud(); save();
   if (queued && now - queued.at < 0.7) { const q = queued; queued = null; tap(q.i); } else queued = null;
 }
@@ -272,8 +274,8 @@ function over() {
   store.remove('state');
   sound.over(); hud();
   after(1.5, () => {
-    $('endText').textContent = `${fmt(score)} points, and ${fmt(freed)} ${freed === 1 ? 'wisp' : 'wisps'} set free.`;
-    $('endBest').textContent = record && score > 0 ? 'That is your best so far.' : best > 0 ? 'Your best is ' + fmt(best) + '.' : '';
+    $('endText').textContent = fmt(score);
+    $('endBest').textContent = record && score > 0 ? 'new best' : '';
     $('end').classList.add('on');
   });
 }
@@ -323,7 +325,7 @@ function floater(text, x, y, color) {
 let noteTimer = 0;
 function note(text) {
   $('note').textContent = text; $('note').classList.add('on');
-  clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('on'), 3600);
+  clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').classList.remove('on'), 3000);
 }
 
 // ------------------------------------------------------------- frame
@@ -555,7 +557,7 @@ $('again').onclick = () => {
   if (phase === 'over') { begin(true); return; }
   if (phase !== 'idle') return;
   if (score === 0 && !undoState || performance.now() - armed < 3600) { armed = 0; $('note').classList.remove('on'); begin(true); return; }
-  armed = performance.now(); note('Tap again to start over.');
+  armed = performance.now(); note('Tap again to restart');
 };
 $('undo').onclick = undo;
 // background sound and game sounds have a switch and a volume each

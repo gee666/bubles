@@ -17,13 +17,13 @@
 //
 // Add ?debug to the URL for a few helpers on window.__dbg.
 
-import * as R from './rules.js?v=2a62faca';
-import { kind, emblem, stoneSprite, STONE_PAD, glow, spiral, TAU } from './glyphs.js?v=2a62faca';
-import { makeSky } from './sky.js?v=2a62faca';
-import { paintLand, makeHeaven, makeScene } from './world.js?v=2a62faca';
-import { Sound } from './audio.js?v=2a62faca';
-import { gameStorage } from '../../../shared/storage.js?v=2a62faca';
-import { soundPanel } from '../../../shared/sound-panel.js?v=2a62faca';
+import * as R from './rules.js?v=971b50e3';
+import { kind, emblem, stoneSprite, STONE_PAD, glow, spiral, TAU } from './glyphs.js?v=971b50e3';
+import { makeSky } from './sky.js?v=971b50e3';
+import { paintLand, makeHeaven, makeScene } from './world.js?v=971b50e3';
+import { Sound } from './audio.js?v=971b50e3';
+import { gameStorage } from '../../../shared/storage.js?v=971b50e3';
+import { soundPanel } from '../../../shared/sound-panel.js?v=971b50e3';
 
 const $ = (id) => document.getElementById(id);
 const PI = Math.PI;
@@ -92,6 +92,10 @@ function layout() {
   const pad = S * 0.02, gap = S * 0.022;
   L = { W, H, dpr, S, m, bx, by, pad, gap, cell: (S - 2 * pad - 3 * gap) / 4, portrait, hor, shore, skyH: Math.ceil(shore + 14), k: hor / (portrait ? 84 : 100),
     ku: clamp(Math.min(W, H) / 90, 4.4, 9), headland: portrait ? W * 0.4 : Math.max(W * 0.16, side * 0.78), moon };
+
+  // the panels put their words inside the slab
+  const rs = document.documentElement.style;
+  rs.setProperty('--sx', bx - m + 'px'); rs.setProperty('--sy', by - m + 'px'); rs.setProperty('--ss', slabW + 'px');
 
   for (const cv of [cvSky, cvHeaven]) { cv.style.width = W + 'px'; cv.style.height = L.skyH + 'px'; }
   for (const cv of [cvLand, cvFx]) { cv.style.width = W + 'px'; cv.style.height = H + 'px'; }
@@ -351,7 +355,7 @@ function hud() {
 }
 function setWishing(on) {
   wishing = on; document.body.classList.toggle('wishing', on);
-  if (on) note('Tap the stone you want to send to the sky.', 0); else hush();
+  if (on) note('Tap a stone.', 0); else hush();
   hud();
 }
 
@@ -363,7 +367,7 @@ function doMove(dir) {
   const ev = R.move(state, dir);
   if (!ev.moved) {
     nudge.x = VEC[dir][0]; nudge.y = VEC[dir][1]; nudge.t0 = clock; sound.thud();
-    if (ev.over) gameOver(); else if (ev.stuck) { note('No stone can slide. A wish will free one.', 0); hud(); }
+    if (ev.over) gameOver(); else if (ev.stuck) { note('Stuck. Make a wish.', 0); hud(); }
     return;
   }
   document.body.classList.add('busy');
@@ -388,10 +392,10 @@ function doMove(dir) {
   if (ev.top) at(T + D, () => newTop(ev.top, ev.won, ev.merges.find((m) => m.r === ev.top)), true);
   if (ev.wishes) owed += ev.wishes;
   if (ev.wishes) at(T + D + 0.25, () => wishComes(ev.wishes), true);
-  if (ev.wispTo !== null) at(T + D + 0.5, () => once('wisp', 'A firefly has settled on a stone. Join that stone and it grows twice.', 7), true);
+  if (ev.wispTo !== null) at(T + D + 0.5, () => once('wisp', 'The firefly\'s stone grows twice.', 5), true);
   if (ev.over) at(T + 1.0, gameOver, true);
-  else if (ev.stuck) at(T + 0.5, () => { note('No stone can slide. A wish will free one.', 0); hud(); }, true);
-  else if ($('note').textContent.startsWith('No stone')) hush();
+  else if (ev.stuck) at(T + 0.5, () => { note('Stuck. Make a wish.', 0); hud(); }, true);
+  else if ($('note').textContent.startsWith('Stuck')) hush();
   save(); hud();
 }
 
@@ -406,7 +410,7 @@ function mergeFx(m, i) {
   if (m.wisp) {
     swirl(x, y, cell * 0.7, 0.9, WISP); ring(x, y, cell * 0.4, cell * 1.5, 0.9, WISP, 3, 0.05, 14);
     burst(x, y, WISP, 26, cell * 3.2);
-    word(x, y + cell * 0.5, 'twice grown', clamp(cell * 0.26, 18, 30), WISP, 1.6);
+    word(x, y + cell * 0.5, '\u00d72', clamp(cell * 0.3, 20, 34), WISP, 1.4);
     sound.doubled(m.r);
     wisp.vx += (Math.random() - 0.5) * 900; wisp.vy -= 700;
   }
@@ -416,13 +420,12 @@ function newTop(rank, won, m) {
   const K = kind(rank);
   if (won && m) { moonComesHome(m); return; }
   progTarget = Math.max(progTarget, Math.min(rank, R.MOON));
-  if (rank >= 3) note(rank > R.MOON ? 'A new star, worth ' + fmt(R.value(rank)) + '.' : K.a + ' ' + K.name + ' has woken.', 3.5);
+  if (rank >= 3 && rank <= R.MOON) note(K.a + ' ' + K.name + '.', 2.5);
 }
 
 // The first moon stone sends its light up to the moon in the sky, and the sky answers.
 function moonComesHome(m) {
   const [x, y] = cellPx(m.at), c = [255, 240, 200];
-  note('The moon.', 3);
   at(clock + 0.7, () => {
     ring(x, y, L.cell * 0.4, L.cell * 2.4, 1.4, c, 4, 0, 18);
     orb(x, y, L.moon.x, L.moon.y, (L.moon.x - x) * 0.3 - L.W * 0.12, 1.9, c, L.cell * 0.36, () => {
@@ -435,7 +438,7 @@ function moonComesHome(m) {
       // light rains down on the stones too
       for (let i = 0; i < 16; i++) at(clock + 0.4 + i * 0.07, () => { const [px, py] = cellPx(i); ring(px, py, L.cell * 0.1, L.cell * 0.55, 0.8, c, 1.4); }, true);
       at(clock + 2.6, () => {
-        $('winText').textContent = 'You grew a dewdrop into the moon in ' + fmt(state.moves) + ' moves. Score ' + fmt(state.score) + '.';
+        $('winText').textContent = 'Score ' + fmt(state.score);
         $('win').classList.add('on');
       }, true);
     });
@@ -450,7 +453,7 @@ function wishComes(n) {
     orb(x0, -10, bx, byy, (bx - x0) * 0.4, 1.1, [255, 232, 170], 13, () => {
       owed = Math.max(0, owed - 1); burst(bx, byy, [255, 232, 170], 16, 150); sound.gotWish(); hud();
       const w = $('wish'); w.classList.remove('got'); void w.offsetWidth; w.classList.add('got');
-      if (!once('wish', 'A falling star, and with it a wish. Use it to send one stone to the sky.', 7)) note('A falling star brought a wish.', 3);
+      once('wish', 'A wish sends one stone to the sky.', 5);
     });
   }, true);
 }
@@ -477,7 +480,6 @@ function doWish(cell) {
   ring(x, y, L.cell * 0.3, L.cell * 0.9, 0.7, [255, 236, 190], 2, 0, 10);
   sound.wish();
   setWishing(false);
-  note('Up it goes.', 2.5);
   save(); hud();
 }
 
@@ -485,9 +487,8 @@ function gameOver() {
   if (ended) return;
   ended = true; document.body.classList.remove('busy');
   setWishing(false); hush(); sound.over();
-  const K = kind(state.top);
-  $('overText').textContent = 'Score ' + fmt(state.score) + '. Your best stone was ' + (state.top >= R.MOON ? 'the moon itself' : K.a.toLowerCase() + ' ' + K.name) + '.';
-  $('overBest').textContent = state.score >= best && state.score > 0 ? 'That is your best night so far.' : best > 0 ? 'Your best night: ' + fmt(best) + '.' : '';
+  $('overText').textContent = 'Score ' + fmt(state.score);
+  $('overBest').textContent = state.score >= best && state.score > 0 ? 'Your best yet' : best > 0 ? 'Best ' + fmt(best) : '';
   $('over').classList.add('on');
   store.remove('game');
 }
@@ -546,7 +547,7 @@ $('wish').onclick = () => {
   if (wishing) { setWishing(false); return; }
   if (state.wishes < 1 || R.count(state) < 2 || ended) {
     const w = $('wish'); w.classList.remove('no'); void w.offsetWidth; w.classList.add('no');
-    note(state.wishes < 1 ? 'No wishes left. A new kind of stone, from 64 up, brings one.' : 'The last stone stays.', 3.5);
+    if (state.wishes < 1) note('No wishes left.', 2.5);
     return;
   }
   setWishing(true);
@@ -555,7 +556,7 @@ let sureTimer = 0;
 $('again').onclick = () => {
   const b = $('again');
   if (state.moves > 8 && !ended && !b.classList.contains('sure')) {
-    b.classList.add('sure'); note('Tap again to start a new night.', 3);
+    b.classList.add('sure'); note('Tap again to restart.', 3);
     sureTimer = setTimeout(() => b.classList.remove('sure'), 3000);
     return;
   }

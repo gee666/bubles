@@ -10,7 +10,7 @@
 // best stone so far. Stars come out, the moon fills, the carvings on the
 // standing stones start to glow and the bellflowers light up as it grows.
 
-import { TAU, rng, spiral, glow } from './glyphs.js?v=2a62faca';
+import { TAU, rng, spiral, glow } from './glyphs.js?v=971b50e3';
 
 const PI = Math.PI;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

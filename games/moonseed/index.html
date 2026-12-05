@@ -34,7 +34,8 @@
   body.on .fade { opacity: 1; }
   #score { font: italic 600 46px/.9 var(--serif); letter-spacing: .01em; }
   #best { font-size: 20px; opacity: .7; line-height: 1.2; }
-  #hud button { pointer-events: auto; font: inherit; font-size: 26px; color: inherit; background: rgba(10,16,34,.4); border: 1.5px solid rgba(234,223,198,.42); border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; width: 42px; height: 42px; margin-left: 8px; padding: 0; cursor: pointer; transition: background .2s, transform .2s; }
+  #hud > div:last-child { display: flex; align-items: center; gap: 8px; }
+  #hud button { pointer-events: auto; display: grid; place-items: center; flex: none; font: inherit; font-size: 26px; line-height: 1; color: inherit; background: rgba(10,16,34,.4); border: 1.5px solid rgba(234,223,198,.42); border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; width: 42px; height: 42px; margin: 0; padding: 0; cursor: pointer; transition: background .2s, transform .2s; }
   #hud button svg { display: block; margin: auto; opacity: .9; }
   #hud button:hover { background: rgba(234,223,198,.16); transform: rotate(-4deg) scale(1.06); }
   #hud button.off { opacity: .4; text-decoration: line-through; }
@@ -61,19 +62,23 @@
   #wish.no { animation: no .35s; }
   @keyframes no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 
-  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .9s, visibility 0s .9s; text-shadow: 0 2px 16px rgba(0,0,0,.9);
-    background: radial-gradient(ellipse 80% 60% at 50% 50%, rgba(5,8,20,.86), rgba(5,8,20,.5) 70%, rgba(5,8,20,0)); }
+  /* A panel dims the scene. Its words sit inside the slab: main.js keeps --sx, --sy and --ss
+     (the slab's left, top and size in px) up to date, and every size below follows --ss. */
+  .panel { position: fixed; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .9s, visibility 0s .9s; background: rgba(5,8,20,.38); text-shadow: 0 2px 12px rgba(0,0,0,.9); }
   .panel.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .9s; }
-  .panel h1 { font: italic 600 clamp(62px, 15vw, 132px)/.9 var(--serif); margin: 0 0 10px; letter-spacing: .005em;
+  .panel .in { position: absolute; left: var(--sx, 5vw); top: var(--sy, 20vh); width: var(--ss, 90vw); height: var(--ss, 90vw); box-sizing: border-box; padding: calc(var(--ss, 90vw) * .065);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden;
+    background: rgba(6,9,22,.84); border-radius: calc(var(--ss, 90vw) * .08); }
+  .panel h1 { font: italic 600 calc(var(--ss, 90vw) * .22)/.9 var(--serif); margin: 0 0 calc(var(--ss, 90vw) * .03); letter-spacing: .005em; max-width: 100%;
     background: linear-gradient(100deg, #f6ead0 10%, #f7dc9c 40%, #bfe4e0 70%, #f6ead0 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: sheen 12s ease-in-out infinite alternate; filter: drop-shadow(0 4px 22px rgba(0,0,0,.6)); padding: 0 .1em .08em; }
+    animation: sheen 12s ease-in-out infinite alternate; padding: 0 .1em .08em; }
   @keyframes sheen { to { background-position: 100% 0; } }
-  .panel h2 { font: italic 600 clamp(40px, 8vw, 76px)/1 var(--serif); margin: 0 0 8px; }
-  .panel p { font-size: clamp(21px, 3vw, 27px); margin: 4px 0; max-width: 27em; line-height: 1.15; }
-  .panel p.dim { opacity: .74; }
-  .panel button { margin-top: 24px; font: inherit; font-size: 32px; font-weight: 700; color: #141a30; background: var(--paper); border: 0; padding: 6px 38px 9px; border-radius: 46% 54% 52% 48% / 60% 55% 45% 40%; cursor: pointer; box-shadow: 0 4px 22px rgba(0,0,0,.5); transition: transform .2s; }
+  .panel h2 { font: italic 600 calc(var(--ss, 90vw) * .115)/1 var(--serif); margin: 0 0 calc(var(--ss, 90vw) * .025); }
+  .panel p { font-size: clamp(16px, calc(var(--ss, 90vw) * .06), 28px); margin: .16em 0; line-height: 1.14; }
+  .panel p.dim { opacity: .74; font-size: clamp(15px, calc(var(--ss, 90vw) * .052), 24px); }
+  .panel button { flex: none; margin-top: calc(var(--ss, 90vw) * .05); font: inherit; font-size: clamp(20px, calc(var(--ss, 90vw) * .065), 32px); font-weight: 700; color: #141a30; background: var(--paper); border: 0; padding: .18em 1.2em .28em; border-radius: 46% 54% 52% 48% / 60% 55% 45% 40%; cursor: pointer; box-shadow: 0 4px 22px rgba(0,0,0,.5); transition: transform .2s; }
   .panel button:hover { transform: scale(1.06) rotate(-1.5deg); }
-  .panel button.quiet { margin-top: 10px; font-size: 24px; font-weight: 500; background: none; color: var(--paper); box-shadow: none; opacity: .75; text-decoration: underline; text-underline-offset: 4px; padding: 4px 16px; }
+  .panel button.quiet { margin-top: calc(var(--ss, 90vw) * .02); font-size: clamp(16px, calc(var(--ss, 90vw) * .048), 24px); font-weight: 500; background: none; color: var(--paper); box-shadow: none; opacity: .75; text-decoration: underline; text-underline-offset: 4px; padding: 4px 16px; }
 
   #upd { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); display: none; font-size: 20px; padding: 3px 16px 5px; color: #141a30; background: var(--paper); border-radius: 18px; cursor: pointer; box-shadow: 0 3px 14px rgba(0,0,0,.5); white-space: nowrap; z-index: 3; }
   #upd.on { display: block; }
@@ -82,7 +87,8 @@
     #hud { padding: 8px 10px; }
     #score { font-size: 36px; }
     #best { font-size: 17px; }
-    #hud button { width: 38px; height: 38px; font-size: 22px; margin-left: 6px; }
+    #hud button { width: 38px; height: 38px; font-size: 22px; }
+    #hud > div:last-child { gap: 6px; }
     #note { font-size: 20px; min-height: 22px; }
     #wish { font-size: 22px; padding: 4px 16px 6px 11px; }
     #wish svg { width: 22px; height: 22px; }
@@ -112,31 +118,29 @@
   <button id="wish" class="fade" title="Send one stone to the sky"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.5c.9 5.6 3 7.7 9.5 10.5-6.500 2.800-8.600 4.900-9.500 10.500C11.100 16.900 9 14.800 2.500 12 9 9.200 11.100 7.100 12 1.500z"/></svg><span id="wishes">1 wish</span></button>
 </div>
 
-<div id="title" class="panel on">
+<div id="title" class="panel on"><div class="in">
   <h1>Moonseed</h1>
-  <p>Slide the stones. Two of a kind grow into something new, and a dewdrop can end up as the moon.</p>
-  <p class="dim">Swipe, or use the arrow keys.<br>A firefly settles on one stone. Join that stone and it grows twice.<br>A wish sends any one stone up to the sky.</p>
+  <p>Swipe to slide the stones. Two of a kind grow.</p>
   <button id="begin">Begin</button>
-</div>
+</div></div>
 
-<div id="over" class="panel">
-  <h2>The cove has gone quiet</h2>
+<div id="over" class="panel"><div class="in">
+  <h2>The night is over</h2>
   <p id="overText"></p>
   <p class="dim" id="overBest"></p>
   <button id="retry">Play again</button>
-</div>
+</div></div>
 
-<div id="win" class="panel">
+<div id="win" class="panel"><div class="in">
   <h2>The moon is home</h2>
   <p id="winText"></p>
-  <p class="dim">The night is not over. Past the moon there are stars to make.</p>
   <button id="onward">Keep playing</button>
-  <button id="fresh" class="quiet">Start a new night</button>
-</div>
+  <button id="fresh" class="quiet">New game</button>
+</div></div>
 
 <div id="upd">A newer version is out. Tap to load it.</div>
 
-<script type="module" src="src/main.js?v=2a62faca"></script>
+<script type="module" src="src/main.js?v=971b50e3"></script>
 <script>
 // Loads the new game after a deployment. tools/stamp.mjs writes the same hash
 // into the module URL above and into version.json. The page asks for

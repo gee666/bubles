@@ -4,13 +4,18 @@
 // The drone and wind go through one gain (`bg`), the game's own sounds through
 // another (`fx`). setLevels() sets both; see shared/sound-panel.js.
 
+import { RECORDED, musicLoop } from '../../../shared/music.js?v=87c019ef';
+// the recorded tracks; with RECORDED off, the music made below plays instead
+const MUSIC = ['a', 'b'].map((n) => new URL(`../music/${n}.mp3`, import.meta.url));
+const MUSIC_GAIN = 0.55;
+
 const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 27, 29, 31];
 
 export class Sound {
   constructor() { this.ctx = null; this.music = 1; this.level = 1; this.root = 146.83; }
 
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    if (this.ctx) { this.ctx.resume(); if (this.track) this.track.start(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = (this.ctx = new AC());
@@ -27,7 +32,7 @@ export class Sound {
       this.wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(this.fx);
     }
     this.bus = c.createGain(); this.bus.connect(this.fx); this.bus.connect(this.wet);
-    this.ambience();
+    if (RECORDED) { this.track = musicLoop(c, this.bg, MUSIC, { gain: MUSIC_GAIN }); this.track.start(); } else this.ambience();
   }
 
   // a low root and fifth that swell slowly, and wind

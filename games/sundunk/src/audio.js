@@ -7,6 +7,11 @@
 //
 // The two go through separate gains, `bg` and `fx`; see shared/sound-panel.js.
 
+import { RECORDED, musicLoop } from '../../../shared/music.js?v=0a7d373f';
+// the recorded tracks; with RECORDED off, the music made below plays instead
+const MUSIC = ['a', 'b'].map((n) => new URL(`../music/${n}.mp3`, import.meta.url));
+const MUSIC_GAIN = 0.55;
+
 const BEAT = 0.4; // one eighth note, in seconds
 // Dm9, G13, Cmaj9, Am9 as semitones above C2
 const CHORDS = [[14, 24, 29, 33, 40], [7, 23, 29, 33, 40], [12, 23, 28, 31, 38], [9, 24, 28, 31, 36]];
@@ -18,7 +23,7 @@ export class Sound {
   constructor() { this.ctx = null; this.music = 1; this.level = 1; this.day = 0.7; this.beat = false; }
 
   start() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); if (this.track) this.track.start(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = (this.ctx = new AC());
@@ -38,9 +43,11 @@ export class Sound {
     // the pad goes through one filter that follows the sun
     this.padLp = c.createBiquadFilter(); this.padLp.type = 'lowpass'; this.padLp.frequency.value = 900; this.padLp.Q.value = 0.4;
     this.padLp.connect(this.bg);
-    this.ambience();
-    this.stepAt = c.currentTime + 0.15; this.stepNo = 0;
-    this.timer = setInterval(() => this.schedule(), 90);
+    if (RECORDED) { this.track = musicLoop(c, this.bg, MUSIC, { gain: MUSIC_GAIN }); this.track.start(); } else {
+      this.ambience();
+      this.stepAt = c.currentTime + 0.15; this.stepNo = 0;
+      this.timer = setInterval(() => this.schedule(), 90);
+    }
     document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend(); else c.resume(); });
   }
 
@@ -57,7 +64,7 @@ export class Sound {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     this.padLp.frequency.setTargetAtTime(520 + 1500 * Math.max(0, d), t, 0.4);
-    this.crickets.gain.setTargetAtTime(d < -0.2 ? 0.05 * Math.min(1, (-d - 0.2) * 2.5) : 0, t, 0.5);
+    if (this.crickets) this.crickets.gain.setTargetAtTime(d < -0.2 ? 0.05 * Math.min(1, (-d - 0.2) * 2.5) : 0, t, 0.5);
   }
 
   noiseBuffer() {

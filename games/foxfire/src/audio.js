@@ -4,15 +4,20 @@
 // The night goes through one gain (`bg`) and the game's own sounds through
 // another (`out`). setLevels() sets both; see shared/sound-panel.js.
 
+import { RECORDED, musicLoop } from '../../../shared/music.js?v=f9e6fbf0';
+// the recorded tracks; with RECORDED off, the music made below plays instead
+const MUSIC = ['a', 'b'].map((n) => new URL(`../music/${n}.mp3`, import.meta.url));
+const MUSIC_GAIN = 0.55;
+
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const note = (i, base = 392) => base * Math.pow(2, SCALE[Math.max(0, Math.min(SCALE.length - 1, i))] / 12);
 
 export function createSound() {
-  let ac = null, out = null, bg = null, night = null, cricketTimer = 0;
+  let ac = null, out = null, bg = null, night = null, cricketTimer = 0, track = null;
   let music = 1, level = 1; // 0 is silent, 1 is normal
 
   function start() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return true; }
+    if (ac) { if (ac.state === 'suspended') ac.resume(); if (track) track.start(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ac = new AC();
@@ -24,7 +29,7 @@ export function createSound() {
     const delay = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain(), lp = ac.createBiquadFilter();
     delay.delayTime.value = 0.27; fb.gain.value = 0.32; wet.gain.value = 0.3; lp.type = 'lowpass'; lp.frequency.value = 2200;
     out.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(wet); wet.connect(comp);
-    ambience();
+    if (RECORDED) { track = musicLoop(ac, bg, MUSIC, { gain: MUSIC_GAIN }); track.start(); } else ambience();
     return true;
   }
 

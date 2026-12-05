@@ -1,7 +1,7 @@
 // The front page: a painted night sky, one card per game, and an install button.
-import { GAMES } from './games.js?v=48ad2f9a';
-import { artFor } from './art.js?v=48ad2f9a';
-import { gameStorage } from '../shared/storage.js?v=48ad2f9a';
+import { GAMES } from './games.js?v=7d0e4042';
+import { artFor } from './art.js?v=7d0e4042';
+import { gameStorage } from '../shared/storage.js?v=7d0e4042';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -116,13 +116,16 @@ function stepMotes(dt) {
 
 // ------------------------------------------------------------- one loop for everything
 function sizeCard(p) {
-  const r = p.cv.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1);
-  if (!r.width) return false;
-  if (p.w !== r.width || p.h !== r.height) {
-    p.w = r.width; p.h = r.height;
-    p.cv.width = Math.round(r.width * d); p.cv.height = Math.round(r.height * d);
-    p.ctx.setTransform(d, 0, 0, d, 0, 0);
+  // layout size, not the bounding box: the card's tilt and rise animation must not count
+  const w = p.cv.clientWidth, h = p.cv.clientHeight, d = Math.min(2, devicePixelRatio || 1);
+  if (!w || !h) return false;
+  const bw = Math.round(w * d), bh = Math.round(h * d);
+  if (p.w !== w || p.h !== h || p.cv.width !== bw || p.cv.height !== bh) {
+    p.w = w; p.h = h;
+    p.cv.width = bw; p.cv.height = bh;
   }
+  // set every frame: the browser can reset the context (e.g. after discarding it in the background)
+  p.ctx.setTransform(d, 0, 0, d, 0, 0);
   return true;
 }
 
@@ -147,23 +150,37 @@ if (still) { clock = 4; painters.forEach((p) => { p.t = 1.2; }); }
 document.addEventListener('visibilitychange', () => { last = performance.now(); });
 
 // ------------------------------------------------------------- install
-// Chrome and Edge offer a prompt we can show from the button. Safari on an
-// iPhone or iPad has none, so there the button explains the Share menu.
-const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+// On phones and tablets the button is always there until the collection is
+// installed. Chrome and Edge offer a prompt we can show from the button; where
+// there is none (Safari, Firefox, or before Chrome is ready) the button tells
+// how to install from the browser's own menu. Computers never see it.
+const standalone = matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches || navigator.standalone === true;
 const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const mobile = ios || (navigator.userAgentData ? navigator.userAgentData.mobile : /android|mobile|tablet|silk|kindle/i.test(navigator.userAgent))
+  || matchMedia('(hover: none) and (pointer: coarse)').matches;
+const site = gameStorage('collection');
 let deferred = null;
 const btn = $('install'), hint = $('hint');
-if (!standalone) {
-  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; btn.classList.add('on'); });
-  if (ios) btn.classList.add('on');
+const installed = (yes) => {
+  site.set('installed', yes);
+  if (yes) { deferred = null; btn.classList.remove('on'); hint.classList.remove('on'); }
+  else if (mobile) btn.classList.add('on');
+};
+// the app shares storage with the browser on Android, so opening it once marks it installed
+if (standalone) site.set('installed', true);
+else if (mobile && !site.get('installed', false)) btn.classList.add('on');
+// Chrome only offers the prompt when the app is not installed, so an offer means it was removed
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; if (!standalone) installed(false); });
+addEventListener('appinstalled', () => installed(true));
+if (!standalone && mobile && navigator.getInstalledRelatedApps) {
+  navigator.getInstalledRelatedApps().then((apps) => { if (apps.length) installed(true); }).catch(() => {});
 }
-addEventListener('appinstalled', () => { deferred = null; btn.classList.remove('on'); hint.classList.remove('on'); });
 btn.onclick = async () => {
   if (deferred) {
     deferred.prompt();
     const { outcome } = await deferred.userChoice.catch(() => ({}));
-    if (outcome === 'accepted') btn.classList.remove('on');
     deferred = null;
+    if (outcome === 'accepted') installed(true);
     return;
   }
   hint.textContent = ios

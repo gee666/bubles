@@ -5,6 +5,11 @@
 // The two go through separate gains: `bg` for the drone and the sea, `fx` for
 // everything the game plays. setLevels() sets both; see shared/sound-panel.js.
 
+import { RECORDED, musicLoop } from '../../../shared/music.js?v=a2131311';
+// the recorded tracks; with RECORDED off, the music made below plays instead
+const MUSIC = ['a', 'b'].map((n) => new URL(`../music/${n}.mp3`, import.meta.url));
+const MUSIC_GAIN = 0.55;
+
 const SCALE = [0, 2, 4, 7, 9]; // D major pentatonic
 const ROOT = 146.83;           // D3
 
@@ -12,7 +17,7 @@ export class Sound {
   constructor() { this.ctx = null; this.music = 1; this.level = 1; }
 
   start() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); if (this.track) this.track.start(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     const c = (this.ctx = new AC());
@@ -29,7 +34,7 @@ export class Sound {
       this.wet.connect(d); d.connect(lp); lp.connect(g); g.connect(d); lp.connect(this.fx);
     }
     this.bus = c.createGain(); this.bus.connect(this.fx); this.bus.connect(this.wet);
-    this.ambience();
+    if (RECORDED) { this.track = musicLoop(c, this.bg, MUSIC, { gain: MUSIC_GAIN }); this.track.start(); } else this.ambience();
   }
 
   // music: the drone and the sea. level: the game's own sounds. 0 is silent, 1 is normal.

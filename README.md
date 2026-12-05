@@ -14,7 +14,7 @@ A bubble shooter in five painted worlds. The rules come from the old Bubble Shoo
 
 The score runs backwards. You start with 1,000,000 points. A popped orb costs 10 and a fallen one costs 5, so dropping a big cluster is the cheap way to clear the board. Only a cleared board counts.
 
-The board hangs in a 3D scene and the camera moves between eight seats around it. The skies and orbs are fragment shaders. The trees, roofs and animals are painted onto canvases with a small watercolour routine. The orbs are knitted, and a popped one unravels into a thread that falls to the grass. Under the pops runs a quiet drone on the world's root note, with a little wind. On an upright phone the board is 11 orbs wide instead of 17. There are more notes at the top of `games/bubbles/src/main.js`.
+The board hangs in a 3D scene and the camera moves between eight seats around it. The skies and orbs are fragment shaders. The trees, roofs and animals are painted onto canvases with a small watercolour routine. The orbs are knitted, and a popped one unravels into a thread that falls to the grass. On an upright phone the board is 11 orbs wide instead of 17. There are more notes at the top of `games/bubbles/src/main.js`.
 
 ### Foxfire
 
@@ -60,11 +60,11 @@ One-button basketball on a roof, after Tap-Tap Shots. A tap throws the ball up a
 
 There is no timer bar. The sun goes down at the end of the street while you play, and every basket pushes it back up. The sky, the city and the roof go from afternoon through sunset to dusk with it. When the sun is gone the game ends the next time the ball lands, and a ball still in the air may drop in and save the day. Then the windows light up and paper lanterns rise over the city. During play a lantern drifts up through the court now and then. Hitting it is worth a point and some daylight.
 
-The sky, sun, clouds and the three rows of buildings are one fragment shader driven by a single number, the height of the sun. The roof, hoops, bulbs, pigeons and ball are drawn on a 2D canvas in colours mixed from the same number. Each net is a small cloth of 36 points and the ball pushes its threads aside. The hoop that is not in use folds up against its pole and slides to a new height. The music is a four-chord loop with a soft beat, made in the page. The rules are in `games/sundunk/src/game.js`, apart from all drawing. Add `?debug` to the URL for helpers on `window.__dbg`.
+The sky, sun, clouds and the three rows of buildings are one fragment shader driven by a single number, the height of the sun. The roof, hoops, bulbs, pigeons and ball are drawn on a 2D canvas in colours mixed from the same number. Each net is a small cloth of 36 points and the ball pushes its threads aside. The hoop that is not in use folds up against its pole and slides to a new height. The rules are in `games/sundunk/src/game.js`, apart from all drawing. Add `?debug` to the URL for helpers on `window.__dbg`.
 
 ### Keepsake
 
-A jigsaw table. Pick one of six painted pictures or add a photo of your own, choose a size from about 32 to about 1000 pieces, and put it back together. Pieces never turn. They wait on a tape along the edge of the screen. Drag one up onto the table, leave it anywhere, or drop it near its place in the frame. There it slides in, lights up and stays.
+A jigsaw table. Pick one of six painted pictures or add a photo of your own, choose a size from 2 to about 1000 pieces, and put it back together. Pieces never turn. They wait on a tape along the edge of the screen. Drag one up onto the table, leave it anywhere, or drop it near its place in the frame. There it slides in, lights up and stays.
 
 Pinch or use the wheel to zoom, and drag the bare table to move around. Two quick taps show the whole frame again. The eye button brings out the finished picture as a card you can drag about and tap to enlarge. The small button on that card puts a faint copy of the picture inside the frame. Another button keeps only the edge pieces on the tape, and another sends every loose piece back to it. On a phone held sideways the tape runs down the right side.
 
@@ -80,6 +80,8 @@ These six pictures are the only ones in the collection that code did not draw. T
     src/art.js              the moving picture on each card
     shared/storage.js       saved data, kept apart for each game
     shared/sound-panel.js   the sound settings panel every game uses
+    shared/music.js         plays a game's recorded background tracks in a loop
+    games/<id>/music/       two background tracks for that game, a.mp3 and b.mp3
     games/<id>/index.html   one game, loads games/<id>/src/main.js
     manifest.webmanifest    makes the site installable
     sw.js                   service worker: network first, cached copy when offline
@@ -114,6 +116,12 @@ Add `?debug` to a game's URL for a few console helpers on `window.__dbg`.
 6. Optionally add a picture for the card to `src/art.js`, under the game's id. Without one the card shows the game's colours and the first letter of its name.
 7. Optionally add a shortcut to `manifest.webmanifest`, so a long press on the app icon offers the game.
 8. Run `node tools/stamp.mjs`, commit and push.
+
+## Music
+
+The background music of every game is two calm instrumental tracks made with Suno, in `games/<id>/music/`. They play one after the other, starting with a random one, and fade into each other. `shared/music.js` streams them through the game's background gain, so the sound panel controls them like any other background sound.
+
+Each game's `audio.js` still has its own music made in code. Set `RECORDED` in `shared/music.js` to `false` and every game plays that instead.
 
 ## Licence
 

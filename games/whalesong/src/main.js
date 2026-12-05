@@ -10,13 +10,13 @@
 // drawn over it in 2D, back to front: sky and scenery, the well, the stones,
 // the sea bed and kelp in front, the bubbles that hold the next stones.
 // Add ?debug to the URL for a few helpers on window.__dbg.
-import * as R from './rules.js?v=2f20b8a4';
-import { COLS, ROWS, TOP, SHAPES, BOX, SONG_FULL } from './rules.js?v=2f20b8a4';
-import { createStones, PAL, glowColor } from './stones.js?v=2f20b8a4';
-import { createSea } from './sea.js?v=2f20b8a4';
-import { createSound } from './audio.js?v=2f20b8a4';
-import { gameStorage } from '../../../shared/storage.js?v=2f20b8a4';
-import { soundPanel } from '../../../shared/sound-panel.js?v=2f20b8a4';
+import * as R from './rules.js?v=feab49b5';
+import { COLS, ROWS, TOP, SHAPES, BOX, SONG_FULL } from './rules.js?v=feab49b5';
+import { createStones, PAL, glowColor } from './stones.js?v=feab49b5';
+import { createSea } from './sea.js?v=feab49b5';
+import { createSound } from './audio.js?v=feab49b5';
+import { gameStorage } from '../../../shared/storage.js?v=feab49b5';
+import { soundPanel } from '../../../shared/sound-panel.js?v=feab49b5';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

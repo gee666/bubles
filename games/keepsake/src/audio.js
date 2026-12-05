@@ -7,15 +7,20 @@
 // The music goes through one gain (`bg`) and the game's own sounds through
 // another (`out`). setLevels() sets both; see shared/sound-panel.js.
 
+import { RECORDED, musicLoop } from '../../../shared/music.js?v=5dadc227';
+// the recorded tracks; with RECORDED off, the music made below plays instead
+const MUSIC = ['a', 'b'].map((n) => new URL(`../music/${n}.mp3`, import.meta.url));
+const MUSIC_GAIN = 0.55;
+
 const SCALE = [0, 2, 4, 7, 9];
 const note = (i, base = 261.63) => base * Math.pow(2, (SCALE[((i % 5) + 5) % 5] + 12 * Math.floor(i / 5)) / 12);
 
 export function createSound() {
-  let ac = null, out = null, bg = null, echo = null, hiss = null;
+  let ac = null, out = null, bg = null, echo = null, hiss = null, track = null;
   let music = 1, level = 1, run = 0, lastSnap = 0, nextBar = 0, bar = 0;
 
   function start() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return true; }
+    if (ac) { if (ac.state === 'suspended') ac.resume(); if (track) track.start(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ac = new AC();
@@ -31,8 +36,10 @@ export function createSound() {
     const len = ac.sampleRate, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     hiss = buf;
-    nextBar = ac.currentTime + 0.6;
-    setInterval(tune, 400);
+    if (RECORDED) { track = musicLoop(ac, bg, MUSIC, { gain: MUSIC_GAIN }); track.start(); } else {
+      nextBar = ac.currentTime + 0.6;
+      setInterval(tune, 400);
+    }
     return true;
   }
 

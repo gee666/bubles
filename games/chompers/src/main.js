@@ -10,12 +10,12 @@
 //
 // world.js has the rules and the layout, draw.js the picture, audio.js the
 // sound. Add ?debug to the URL for helpers on window.__dbg.
-import { createWorld, SURF } from './world.js?v=fe6b4157';
-import { createPainter } from './draw.js?v=fe6b4157';
-import { createSound } from './audio.js?v=fe6b4157';
-import { DAY_SECONDS } from './palette.js?v=fe6b4157';
-import { gameStorage } from '../../../shared/storage.js?v=fe6b4157';
-import { soundPanel } from '../../../shared/sound-panel.js?v=fe6b4157';
+import { createWorld, SURF } from './world.js?v=76c5cfbe';
+import { createPainter } from './draw.js?v=76c5cfbe';
+import { createSound } from './audio.js?v=76c5cfbe';
+import { DAY_SECONDS } from './palette.js?v=76c5cfbe';
+import { gameStorage } from '../../../shared/storage.js?v=76c5cfbe';
+import { soundPanel } from '../../../shared/sound-panel.js?v=76c5cfbe';
 
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('en-US');
@@ -173,7 +173,7 @@ function hud() {
 $('begin').onclick = begin;
 $('replay').onclick = begin;
 $('resume').onclick = resume;
-$('pause').onclick = (e) => { e.stopPropagation(); pause(); };
+$('pause').onclick = (e) => { e.stopPropagation(); if (phase === 'paused') resume(); else pause(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 const panel = soundPanel({

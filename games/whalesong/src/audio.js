@@ -1,6 +1,11 @@
 // Sound, all of it made in the browser: a slow harp lullaby, the hush of deep
 // water, small wet noises for the stones and the long call of the whale.
 
+import { RECORDED, musicLoop } from '../../../shared/music.js?v=feab49b5';
+// the recorded tracks; with RECORDED off, the music made below plays instead
+const MUSIC = ['a', 'b'].map((n) => new URL(`../music/${n}.mp3`, import.meta.url));
+const MUSIC_GAIN = 0.55;
+
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 // one bar each, six plucks to a bar: D minor, B flat, F, C
 const BARS = [
@@ -15,10 +20,10 @@ const STEP = 0.34;
 
 export function createSound() {
   // out carries the game sounds, music the lullaby and the water; each has its own level
-  let ac = null, out = null, music = null, bus = null, on = true, lvMusic = 1, lvFx = 1, quiet = false, step = 0, nextAt = 0, tune = 3, timer = 0, calm = 1;
+  let ac = null, out = null, music = null, bus = null, on = true, lvMusic = 1, lvFx = 1, quiet = false, step = 0, nextAt = 0, tune = 3, timer = 0, calm = 1, track = null;
 
   function start() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return true; }
+    if (ac) { if (ac.state === 'suspended') ac.resume(); if (track) track.start(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ac = new AC();
@@ -33,9 +38,14 @@ export function createSound() {
       delay.delayTime.value = time; fb.gain.value = back; wet.gain.value = wetAmt; lp.type = 'lowpass'; lp.frequency.value = 1700;
       bus.connect(delay); delay.connect(lp); lp.connect(fb); fb.connect(delay); lp.connect(wet); wet.connect(comp);
     }
-    water();
-    nextAt = ac.currentTime + 0.4;
-    timer = setInterval(schedule, 180);
+    if (RECORDED) {
+      // the music gain is mixed for the quiet lullaby; the track gets its own lift
+      track = musicLoop(ac, music, MUSIC, { gain: MUSIC_GAIN * 2 }); track.start();
+    } else {
+      water();
+      nextAt = ac.currentTime + 0.4;
+      timer = setInterval(schedule, 180);
+    }
     return true;
   }
 

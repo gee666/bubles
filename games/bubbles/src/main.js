@@ -1,12 +1,12 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=b9e91778';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=b9e91778';
-import { makeYarn } from './yarn.js?v=b9e91778';
-import { makeFinale } from './finale.js?v=b9e91778';
-import { WORLDS } from './worlds.js?v=b9e91778';
-import { Sound } from './audio.js?v=b9e91778';
-import { gameStorage } from '../../../shared/storage.js?v=b9e91778';
-import { soundPanel } from '../../../shared/sound-panel.js?v=b9e91778';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=87c019ef';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=87c019ef';
+import { makeYarn } from './yarn.js?v=87c019ef';
+import { makeFinale } from './finale.js?v=87c019ef';
+import { WORLDS } from './worlds.js?v=87c019ef';
+import { Sound } from './audio.js?v=87c019ef';
+import { gameStorage } from '../../../shared/storage.js?v=87c019ef';
+import { soundPanel } from '../../../shared/sound-panel.js?v=87c019ef';
 
 THREE.ColorManagement.enabled = false;
 
@@ -630,7 +630,7 @@ async function pickWorld(i) {
     G.wantWorld = i; G.queued = false; markWorld(i);
   }
 }
-$('again').onclick = () => { if (G.state === 'play') newGame(); };
+$('again').onclick = () => { if (G.state === 'over') $('end').classList.remove('on'); if (G.state === 'play' || G.state === 'over') newGame(); };
 $('begin').onclick = () => { sound.start(); $('title').classList.remove('on'); newGame(); };
 $('replay').onclick = () => { if (G.state !== 'over') return; $('end').classList.remove('on'); newGame(); };
 

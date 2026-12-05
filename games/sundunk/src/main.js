@@ -13,12 +13,12 @@
 //
 // Add ?debug to the URL for helpers on window.__dbg.
 
-import { gameStorage } from '../../../shared/storage.js?v=74239b63';
-import { soundPanel } from '../../../shared/sound-panel.js?v=74239b63';
-import { Game, R } from './game.js?v=74239b63';
-import { makeSky } from './sky.js?v=74239b63';
-import { drawScene, palette, wirePoint } from './scene.js?v=74239b63';
-import { Sound } from './audio.js?v=74239b63';
+import { gameStorage } from '../../../shared/storage.js?v=0a7d373f';
+import { soundPanel } from '../../../shared/sound-panel.js?v=0a7d373f';
+import { Game, R } from './game.js?v=0a7d373f';
+import { makeSky } from './sky.js?v=0a7d373f';
+import { drawScene, palette, wirePoint } from './scene.js?v=0a7d373f';
+import { Sound } from './audio.js?v=0a7d373f';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));

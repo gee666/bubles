@@ -17,13 +17,13 @@
 //
 // Add ?debug to the URL for a few helpers on window.__dbg.
 
-import * as R from './rules.js?v=971b50e3';
-import { kind, emblem, stoneSprite, STONE_PAD, glow, spiral, TAU } from './glyphs.js?v=971b50e3';
-import { makeSky } from './sky.js?v=971b50e3';
-import { paintLand, makeHeaven, makeScene } from './world.js?v=971b50e3';
-import { Sound } from './audio.js?v=971b50e3';
-import { gameStorage } from '../../../shared/storage.js?v=971b50e3';
-import { soundPanel } from '../../../shared/sound-panel.js?v=971b50e3';
+import * as R from './rules.js?v=a2131311';
+import { kind, emblem, stoneSprite, STONE_PAD, glow, spiral, TAU } from './glyphs.js?v=a2131311';
+import { makeSky } from './sky.js?v=a2131311';
+import { paintLand, makeHeaven, makeScene } from './world.js?v=a2131311';
+import { Sound } from './audio.js?v=a2131311';
+import { gameStorage } from '../../../shared/storage.js?v=a2131311';
+import { soundPanel } from '../../../shared/sound-panel.js?v=a2131311';
 
 const $ = (id) => document.getElementById(id);
 const PI = Math.PI;

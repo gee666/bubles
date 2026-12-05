@@ -136,6 +136,7 @@ export class Game {
 
     // ---- the hoops
     for (const h of this.hoops) {
+      h.py = h.y; // where the rim was before this step, for the basket test
       if (h.wait > 0) h.wait -= dt;
       else h.fold = clamp(h.fold + (h.open ? -5.5 : 4.2) * dt, 0, 1);
       if (!h.open && h.fold >= 1 && h.baseY !== h.toY) {
@@ -191,9 +192,11 @@ export class Game {
         this.events.push({ type: 'net', v: -b.vy });
         this.shake(h, -0.05); b.vy = -b.vy * 0.2; this.touched = true;
       }
-      // through the hoop
-      const line = h.y + 0.15;
-      if (py < line && b.y >= line && b.vy > 0 && b.x > x0 && b.x < x1) this.basket(h);
+      // through the hoop. A bobbing hoop moves too, so compare the ball with
+      // where the rim was a step ago and where it is now: rising past a slow
+      // ball counts the same as the ball dropping through it.
+      const line = h.y + 0.15, line0 = (h.py ?? h.y) + 0.15;
+      if (py < line0 && b.y >= line && b.x > x0 && b.x < x1) this.basket(h);
     }
 
     this.stepNet(dt);

@@ -6,7 +6,7 @@
 // every shape is mixed from it, so the roof goes from afternoon to night with
 // the sky behind it.
 
-import { R, WALL, BOARD, RIM, NC, NR } from './game.js?v=74239b63';
+import { R, WALL, BOARD, RIM, NC, NR } from './game.js?v=0a7d373f';
 
 const TAU = Math.PI * 2;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));

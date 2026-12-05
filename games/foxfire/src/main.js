@@ -9,13 +9,13 @@
 // Everything is drawn on one 2D canvas, back to front: forest, the foxes
 // behind the board, the board, wisps, the foxes in front, leaves and lights.
 // Add ?debug to the URL for a few helpers on window.__dbg.
-import { N, KINDS, WILD, idx, col, row, findPath, reachable, findLines, points, emptyCells } from './rules.js?v=0117a0c4';
-import { createForest } from './forest.js?v=0117a0c4';
-import { createFoxes, sheet } from './fox.js?v=0117a0c4';
-import { createWisps, smoothPath, PAL } from './wisps.js?v=0117a0c4';
-import { createSound } from './audio.js?v=0117a0c4';
-import { gameStorage } from '../../../shared/storage.js?v=0117a0c4';
-import { soundPanel } from '../../../shared/sound-panel.js?v=0117a0c4';
+import { N, KINDS, WILD, idx, col, row, findPath, reachable, findLines, points, emptyCells } from './rules.js?v=f9e6fbf0';
+import { createForest } from './forest.js?v=f9e6fbf0';
+import { createFoxes, sheet } from './fox.js?v=f9e6fbf0';
+import { createWisps, smoothPath, PAL } from './wisps.js?v=f9e6fbf0';
+import { createSound } from './audio.js?v=f9e6fbf0';
+import { gameStorage } from '../../../shared/storage.js?v=f9e6fbf0';
+import { soundPanel } from '../../../shared/sound-panel.js?v=f9e6fbf0';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

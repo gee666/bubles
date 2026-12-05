@@ -9,9 +9,9 @@
 //   the surface line, the sun's broken reflection, lotus pads, splashes
 //
 // Colours come from palette.js and follow the hour of the day.
-import { paletteAt, rampCanvas, dither, STEPS } from './palette.js?v=fe6b4157';
-import { SURF, BED, FLOAT, BANK } from './world.js?v=fe6b4157';
-import * as SP from './sprites.js?v=fe6b4157';
+import { paletteAt, rampCanvas, dither, STEPS } from './palette.js?v=76c5cfbe';
+import { SURF, BED, FLOAT, BANK } from './world.js?v=76c5cfbe';
+import * as SP from './sprites.js?v=76c5cfbe';
 
 const TAU = Math.PI * 2;
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };

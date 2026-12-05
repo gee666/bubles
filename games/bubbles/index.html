@@ -29,9 +29,10 @@
   #bars::after { bottom: 0; transform: translateY(100%); }
   #bars.on::before, #bars.on::after { transform: none; }
 
-  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 18px; pointer-events: none; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; padding: 12px 18px; pointer-events: none; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
   #hud .fade { opacity: 0; transition: opacity .8s; }
   #hud.on .fade { opacity: 1; }
+  #hud:not(.on) .fade { pointer-events: none; }
   #hud:not(.on) #again { pointer-events: none; }
   #score { font-size: 44px; font-weight: 700; line-height: .9; }
   #best, #gap, #world { font-size: 20px; opacity: .7; line-height: 1.05; }
@@ -117,7 +118,7 @@
 
 <div id="upd">A newer version is out. Tap to load it.</div>
 
-<script type="module" src="src/main.js?v=b9e91778"></script>
+<script type="module" src="src/main.js?v=87c019ef"></script>
 <script>
 // Loads the new game after a deployment. tools/stamp.mjs writes the same hash
 // into the module URL above and into version.json. The page asks for

@@ -11,6 +11,8 @@
   "background_color": "#0d0e14",
   "theme_color": "#0d0e14",
   "categories": ["games", "entertainment"],
+  "related_applications": [{ "platform": "webapp", "url": "https://gee666.github.io/mini-games-collection/manifest.webmanifest" }],
+  "prefer_related_applications": false,
   "icons": [
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

@@ -9,12 +9,17 @@
 const HIJAZ = [0, 1, 4, 5, 7, 8, 10];
 const hz = (deg, base = 146.83) => base * Math.pow(2, (HIJAZ[((deg % 7) + 7) % 7] + 12 * Math.floor(deg / 7)) / 12);
 
+import { RECORDED, musicLoop } from '../../../shared/music.js?v=76c5cfbe';
+// the recorded tracks; with RECORDED off, the music made below plays instead
+const MUSIC = ['a', 'b'].map((n) => new URL(`../music/${n}.mp3`, import.meta.url));
+const MUSIC_GAIN = 0.55;
+
 export function createSound() {
-  let ac = null, out = null, bg = null, noise = null, timer = 0;
+  let ac = null, out = null, bg = null, noise = null, timer = 0, track = null;
   let music = 1, level = 1, beat = 0, nextAt = 0, deg = 7, busy = 0.5;
 
   function start() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return true; }
+    if (ac) { if (ac.state === 'suspended') ac.resume(); if (track) track.start(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ac = new AC();
@@ -24,9 +29,11 @@ export function createSound() {
     out.connect(comp); bg.connect(comp); comp.connect(ac.destination);
     const len = ac.sampleRate * 2; noise = ac.createBuffer(1, len, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-    backdrop();
-    nextAt = ac.currentTime + 0.3;
-    timer = setInterval(schedule, 90);
+    if (RECORDED) { track = musicLoop(ac, bg, MUSIC, { gain: MUSIC_GAIN }); track.start(); } else {
+      backdrop();
+      nextAt = ac.currentTime + 0.3;
+      timer = setInterval(schedule, 90);
+    }
     return true;
   }
 

@@ -26,7 +26,7 @@
   #vig { background: radial-gradient(ellipse at 50% 46%, rgba(2,5,14,0) 58%, rgba(2,5,14,.55) 100%); }
   #safe { position: fixed; left: 0; bottom: 0; width: 0; height: 0; visibility: hidden; padding-bottom: env(safe-area-inset-bottom); padding-left: env(safe-area-inset-left); }
 
-  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 14px; pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.85); }
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 14px; pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.85); }
   #hud .fade { opacity: 0; transition: opacity .8s; }
   #hud.on .fade { opacity: 1; }
   #hud:not(.on) .fade { pointer-events: none; }
@@ -117,7 +117,7 @@
 
 <div id="upd">A newer version is out. Tap to load it.</div>
 
-<script type="module" src="src/main.js?v=2f20b8a4"></script>
+<script type="module" src="src/main.js?v=feab49b5"></script>
 <script>
 // Loads the new game after a deployment. tools/stamp.mjs writes the same hash
 // into the module URL above and into version.json. The page asks for

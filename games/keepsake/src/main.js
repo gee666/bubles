@@ -16,13 +16,13 @@
 //
 // Add ?debug to the URL for a few helpers on window.__dbg.
 
-import { gameStorage } from '../../../shared/storage.js?v=8d3b2d71';
-import { soundPanel } from '../../../shared/sound-panel.js?v=8d3b2d71';
-import { COUNTS, gridFor, makeCut, seamsOutline } from './cut.js?v=8d3b2d71';
-import { openStore } from './db.js?v=8d3b2d71';
-import { createTable } from './table.js?v=8d3b2d71';
-import { createRoom } from './room.js?v=8d3b2d71';
-import { createSound } from './audio.js?v=8d3b2d71';
+import { gameStorage } from '../../../shared/storage.js?v=5dadc227';
+import { soundPanel } from '../../../shared/sound-panel.js?v=5dadc227';
+import { COUNTS, gridFor, makeCut, seamsOutline } from './cut.js?v=5dadc227';
+import { openStore } from './db.js?v=5dadc227';
+import { createTable } from './table.js?v=5dadc227';
+import { createRoom } from './room.js?v=5dadc227';
+import { createSound } from './audio.js?v=5dadc227';
 
 const $ = (id) => document.getElementById(id);
 const store = gameStorage('keepsake');
@@ -181,7 +181,9 @@ const pick = { pic: null, seed: 1, grid: null, save: null };
 function openSetup(p) {
   if (!p) return;
   pick.pic = p; pick.save = saves.get(p.id) || null; pick.seed = (Math.random() * 0x7fffffff) | 0;
-  let at = clamp(store.get('count', 1), 0, COUNTS.length - 1);
+  // the size is kept as a number of pieces, so adding sizes never moves it
+  const want = store.get('pieces', 48);
+  let at = COUNTS.reduce((b, c, i) => (Math.abs(c - want) < Math.abs(COUNTS[b] - want) ? i : b), 0);
   if (pick.save) {
     // the slider starts where the unfinished puzzle is
     let bd = 1e9;
@@ -224,7 +226,7 @@ function drawCut() {
   g.strokeStyle = 'rgba(255,248,232,.85)'; g.lineWidth = fine ? 0.5 : 1; g.stroke(path);
 }
 $('setRange').oninput = () => { count(); sound.tick(); };
-$('setRange').onchange = () => store.set('count', +$('setRange').value);
+$('setRange').onchange = () => store.set('pieces', COUNTS[+$('setRange').value]);
 $('setImg').onload = drawCut;
 $('setClose').onclick = closeSetup;
 $('setup').onclick = (e) => { if (e.target === $('setup')) closeSetup(); };

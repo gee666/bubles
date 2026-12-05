@@ -6,7 +6,7 @@
 // and round head of the tab, the other shoulder. `l` runs along the seam from
 // 0 to 1 and `w` is the distance from it, in cells.
 
-export const COUNTS = [32, 48, 70, 100, 150, 200, 300, 400, 500, 650, 800, 1000];
+export const COUNTS = [2, 4, 9, 16, 32, 48, 70, 100, 150, 200, 300, 400, 500, 650, 800, 1000];
 
 const TAB = 0.1;     // half the width of a tab's head, as a part of the cell
 const JITTER = 0.04; // how far each tab strays from the textbook shape
@@ -25,11 +25,13 @@ export function mulberry(a) {
 // The grid closest to `target` pieces that keeps the pieces near square.
 export function gridFor(w, h, target) {
   let best = null;
-  for (let cols = 2; cols <= 90; cols++) {
+  for (let cols = 1; cols <= 90; cols++) {
     const guess = Math.round((cols * h) / w);
-    for (let rows = Math.max(2, guess - 1); rows <= guess + 1; rows++) {
+    for (let rows = Math.max(1, guess - 1); rows <= guess + 1; rows++) {
       const n = cols * rows, lean = Math.abs(Math.log(w / cols / (h / rows)));
-      const score = Math.abs(n - target) / target + lean * 1.5;
+      if (n < 2) continue;
+      // in a small puzzle one piece more or less matters more than their shape
+      const score = (Math.abs(n - target) / target) * (target < 20 ? 4 : 1) + lean * 1.5;
       if (!best || score < best.score) best = { cols, rows, n, score };
     }
   }

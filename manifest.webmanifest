@@ -18,6 +18,7 @@
     { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Bubbles", "short_name": "Bubbles", "url": "games/bubbles/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Bubbles", "short_name": "Bubbles", "url": "games/bubbles/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Foxfire", "short_name": "Foxfire", "url": "games/foxfire/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

@@ -25,4 +25,14 @@ export const GAMES = [
       return Array.isArray(wins) && wins.length && wins[0].s > 0 ? 'Best: ' + fmt(wins[0].s) + ' of a million' : null;
     },
   },
+  {
+    id: 'foxfire',
+    name: 'Foxfire',
+    tags: ['lines', 'puzzle', 'calm'],
+    colors: ['#ff7f4f', '#ffcf4d', '#8ed65c', '#58b6f5', '#a878ee', '#4fdcc0'],
+    best(store) {
+      const best = store.get('best', 0);
+      return best > 0 ? 'Best: ' + fmt(best) : null;
+    },
+  },
 ];

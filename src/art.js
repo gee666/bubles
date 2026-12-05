@@ -9,7 +9,7 @@ export function artFor(game) {
   return (ART[game.id] || plain)(game);
 }
 
-const ART = { bubbles };
+const ART = { bubbles, foxfire };
 
 // ------------------------------------------------------------- Bubbles
 // A little board of orbs hanging in a dusk sky. The guide dots sweep, a shot
@@ -138,6 +138,140 @@ function bubbles() {
       const s = Math.min(1, e * 1.6);
       ctx.drawImage(sprites[shot.next], x0 - R * 1.3 * s, y0 - R * 1.3 * s, R * 2.6 * s, R * 2.6 * s);
     }
+  };
+}
+
+// ------------------------------------------------------------- Foxfire
+// A night forest. Four wisps wait in a row, a fifth melts and flows round the
+// corner to join them, and all five go up as fireflies. A fox sleeps through it.
+function foxfire() {
+  const PAL = [['#ffe0a8', '#ff7f4f', '#b0342c'], ['#daf5ff', '#58b6f5', '#2259b4'], ['#e6ffb4', '#8ed65c', '#35853c'], ['#eedaff', '#a878ee', '#5636a4'], ['#fff8c8', '#ffcf4d', '#c48216'], ['#ffe4ec', '#ff8fb4', '#bf4478']];
+  const ease = (x) => x * x * (3 - 2 * x), cl = (x) => Math.max(0, Math.min(1, x));
+  let key = 0, R = 0, sprites = [], trunks = [];
+  const flies = Array.from({ length: 9 }, (_, i) => ({ x: (i * 0.618) % 1, y: 0.15 + ((i * 0.37) % 0.7), ph: i * 2.4 }));
+
+  function sprite(c, dpr) {
+    const s = Math.ceil(R * 2.4 * dpr), cv = document.createElement('canvas');
+    cv.width = cv.height = s;
+    const g = cv.getContext('2d'), m = s / 2, r = R * dpr;
+    const gr = g.createRadialGradient(m - r * 0.34, m - r * 0.4, r * 0.05, m, m, r);
+    gr.addColorStop(0, c[0]); gr.addColorStop(0.42, c[1]); gr.addColorStop(1, c[2]);
+    g.fillStyle = gr; g.beginPath(); g.arc(m, m, r, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(m - r * 0.42, m - r * 0.5, r * 0.22, r * 0.12, -0.7, 0, TAU); g.fill();
+    return cv;
+  }
+  function wisp(ctx, k, x, y, s, happy, t) {
+    if (s <= 0.02) return;
+    const r = R * s, sq = 1 + Math.sin(t * 2 + x) * 0.03;
+    ctx.save(); ctx.translate(x, y + r); ctx.scale(1 / sq, sq); ctx.translate(0, -r);
+    ctx.drawImage(sprites[k], -r * 1.2, -r * 1.2, r * 2.4, r * 2.4);
+    ctx.fillStyle = ctx.strokeStyle = '#1b1422'; ctx.lineWidth = r * 0.09; ctx.lineCap = 'round';
+    for (const e of [-1, 1]) {
+      ctx.beginPath();
+      if (happy) { ctx.arc(e * r * 0.3, r * 0.05, r * 0.1, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); } else { ctx.ellipse(e * r * 0.3, 0, r * 0.1, r * 0.13, 0, 0, TAU); ctx.fill(); }
+    }
+    ctx.beginPath(); ctx.arc(0, r * 0.19, r * 0.085, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    ctx.restore();
+  }
+  function glow(ctx, x, y, r, col, a) {
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1;
+  }
+  function fox(ctx, x, y, s, t) {
+    const b = 1 + Math.sin(t * 1.5) * 0.025;
+    ctx.fillStyle = 'rgba(2,6,12,.45)'; ctx.beginPath(); ctx.ellipse(x, y, s * 0.62, s * 0.08, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#c9703d'; ctx.beginPath(); ctx.ellipse(x, y - s * 0.2 * b, s * 0.46, s * 0.21 * b, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#e08a4c'; ctx.globalAlpha = 0.6; ctx.beginPath(); ctx.ellipse(x - s * 0.02, y - s * 0.33 * b, s * 0.3, s * 0.05, -0.05, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    // the head rests on the ground, facing left
+    const hx = x - s * 0.42, hy = y - s * 0.15;
+    for (const [ex, c] of [[0.1, '#8c4a2c'], [0.0, '#c9703d']]) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(hx + s * (ex - 0.02), hy - s * 0.08); ctx.lineTo(hx + s * (ex + 0.07), hy - s * 0.3); ctx.lineTo(hx + s * (ex + 0.13), hy - s * 0.07); ctx.fill();
+      ctx.fillStyle = '#2a1b1d'; ctx.beginPath(); ctx.moveTo(hx + s * (ex + 0.035), hy - s * 0.2); ctx.lineTo(hx + s * (ex + 0.07), hy - s * 0.3); ctx.lineTo(hx + s * (ex + 0.1), hy - s * 0.19); ctx.fill();
+    }
+    ctx.fillStyle = '#c9703d'; ctx.beginPath(); ctx.arc(hx + s * 0.04, hy, s * 0.14, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(hx - s * 0.02, hy - s * 0.1); ctx.lineTo(hx - s * 0.24, hy + s * 0.07); ctx.lineTo(hx + s * 0.02, hy + s * 0.13); ctx.fill();
+    ctx.fillStyle = '#efdfc4'; ctx.beginPath(); ctx.moveTo(hx - s * 0.24, hy + s * 0.07); ctx.quadraticCurveTo(hx - s * 0.05, hy + s * 0.02, hx + s * 0.14, hy + s * 0.07); ctx.lineTo(hx + s * 0.04, hy + s * 0.14); ctx.fill();
+    ctx.fillStyle = '#120c0e'; ctx.beginPath(); ctx.arc(hx - s * 0.235, hy + s * 0.065, s * 0.028, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#120c0e'; ctx.lineWidth = Math.max(1, s * 0.016); ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(hx - s * 0.03, hy - s * 0.035, s * 0.03, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+    // the brush curls round in front, cream at the tip
+    ctx.strokeStyle = '#c9703d'; ctx.lineWidth = s * 0.17;
+    ctx.beginPath(); ctx.moveTo(x + s * 0.4, y - s * 0.16); ctx.quadraticCurveTo(x + s * 0.5, y - s * 0.02, x + s * 0.06, y - s * 0.07); ctx.stroke();
+    ctx.strokeStyle = '#efdfc4'; ctx.lineWidth = s * 0.13;
+    ctx.beginPath(); ctx.moveTo(x + s * 0.02, y - s * 0.075); ctx.lineTo(x - s * 0.12, y - s * 0.07); ctx.stroke();
+  }
+
+  return function draw(ctx, w, h, t) {
+    const dpr = ctx.getTransform().a;
+    if (key !== w * 1000 + dpr) {
+      key = w * 1000 + dpr; R = w / 19;
+      sprites = PAL.map((c) => sprite(c, dpr));
+      trunks = Array.from({ length: 11 }, (_, i) => ({ x: ((i * 0.618 + 0.07) % 1) * w, wd: w * (0.018 + ((i * 7) % 5) * 0.009), far: i % 3 !== 0 }));
+    }
+    const hz = h * 0.76;
+    const sky = ctx.createLinearGradient(0, 0, 0, hz);
+    sky.addColorStop(0, '#060a18'); sky.addColorStop(0.5, '#0f2640'); sky.addColorStop(1, '#2c5a62');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h);
+    glow(ctx, w * 0.17, h * 0.2, w * 0.4, 'rgba(160,205,240,.55)', 0.8 + 0.1 * Math.sin(t * 0.4));
+    ctx.fillStyle = '#eef4fb'; ctx.beginPath(); ctx.arc(w * 0.17, h * 0.2, w * 0.06, 0, TAU); ctx.fill();
+    for (const far of [true, false]) for (const tr of trunks) if (tr.far === far) {
+      ctx.fillStyle = far ? '#1d3d4f' : '#0e2132';
+      const wd = tr.wd * (far ? 1 : 1.8);
+      ctx.beginPath(); ctx.moveTo(tr.x - wd * 1.5, hz + 3); ctx.quadraticCurveTo(tr.x - wd / 2, hz - wd * 2, tr.x - wd * 0.4, 0); ctx.lineTo(tr.x + wd * 0.4, 0); ctx.quadraticCurveTo(tr.x + wd / 2, hz - wd * 2, tr.x + wd * 1.5, hz + 3); ctx.fill();
+    }
+    const gr = ctx.createLinearGradient(0, hz - 4, 0, h);
+    gr.addColorStop(0, '#1d4447'); gr.addColorStop(1, '#0a181c');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(0, h); ctx.lineTo(0, hz);
+    for (let x = 0; x <= w + 8; x += 8) ctx.lineTo(x, hz + Math.sin(x * 0.03 + 1) * 2.5);
+    ctx.lineTo(w, h); ctx.fill();
+    // mist along the ground
+    for (let i = 0; i < 3; i++) glow(ctx, ((t * (6 + i * 3) + i * w * 0.4) % (w * 1.6)) - w * 0.3, hz - 4 + i * 5, w * 0.34, 'rgba(150,205,215,.5)', 0.22);
+
+    // one line every few seconds
+    const P = 7, n = Math.floor(t / P), u = t / P - n, k = n % PAL.length, d = R * 2.5;
+    const y = h * 0.47, x0 = w / 2 - d * 2, sx = x0 + d * 5.4, sy = y - d * 1.25;
+    const born = ease(cl(u / 0.08)), at = (i) => 0.58 + i * 0.022;
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) if (u < at(i) + 0.03) glow(ctx, x0 + i * d, y, R * 2.3, PAL[k][1], 0.4 * born);
+    for (const [i, kk, gx, gy] of [[0, 1, 0.5, 1.15], [1, 3, 3.2, -1.2], [2, 5, 1.4, -1.25]]) glow(ctx, x0 + gx * d, y + gy * d, R * 2.2, PAL[(k + kk) % 6][1], 0.38);
+    ctx.globalCompositeOperation = 'source-over';
+    for (const [kk, gx, gy] of [[1, 0.5, 1.15], [3, 3.2, -1.2], [5, 1.4, -1.25]]) wisp(ctx, (k + kk) % 6, x0 + gx * d, y + gy * d, 1, false, t + kk);
+    for (let i = 0; i < 4; i++) {
+      const e = cl((u - at(i)) / 0.03);
+      if (e < 1) wisp(ctx, k, x0 + i * d, y, born * (1 + 0.3 * e), u > 0.5, t);
+    }
+    // the fifth: waits, then pours along the top and down into place
+    const tx = x0 + 4 * d, len = (sx - tx) + (y - sy);
+    const pos = (s) => (s < sx - tx ? [sx - s, sy] : [tx, sy + (s - (sx - tx))]);
+    if (u < 0.3) {
+      const b = u > 0.1 ? Math.abs(Math.sin((u - 0.1) * P * 6)) : 0;
+      wisp(ctx, k, sx, sy - b * R * 0.3, born, false, t);
+    } else if (u < 0.5) {
+      const q = (u - 0.3) / 0.2, sH = len * ease(q), sT = len * ease(cl((q - 0.25) / 0.75));
+      for (const [c, grow] of [[PAL[k][2], R * 0.08], [PAL[k][1], 0]]) {
+        ctx.fillStyle = c; ctx.beginPath();
+        for (let s = sT; s <= sH; s += 1.5) {
+          const f = (s - sT) / Math.max(1, sH - sT), [px, py] = pos(s), r = R * (0.3 + 0.4 * f * f) * (1 - 0.3 * Math.sin(Math.PI * f)) + grow;
+          ctx.moveTo(px + r, py); ctx.arc(px, py, r, 0, TAU);
+        }
+        ctx.fill();
+      }
+      const [px, py] = pos(sH);
+      wisp(ctx, k, px, py - R * 0.25, 0.75, true, t);
+    } else {
+      const e = cl((u - at(4)) / 0.03);
+      if (e < 1) wisp(ctx, k, tx, y, 1 + 0.3 * e, true, t);
+    }
+    // set free
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const e = cl((u - at(i) - 0.03) / 0.36);
+      if (e > 0 && e < 1) glow(ctx, x0 + i * d + Math.sin(e * 7 + i) * R * 0.6, y - e * e * h * 0.42, R * (0.9 + 1.4 * (1 - e)), PAL[k][1], (1 - e) * 0.95);
+    }
+    for (const f of flies) glow(ctx, (f.x + Math.sin(t * 0.3 + f.ph) * 0.05) * w, (f.y + Math.cos(t * 0.23 + f.ph) * 0.05) * h, R * 0.5, '#f6e58a', 0.35 + 0.6 * Math.pow(0.5 + 0.5 * Math.sin(t * 1.3 + f.ph), 2));
+    ctx.globalCompositeOperation = 'source-over';
+    fox(ctx, w * 0.78, h * 0.93, w * 0.26, t);
   };
 }
 

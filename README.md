@@ -16,6 +16,16 @@ The score runs backwards. You start with 1,000,000 points. A popped orb costs 10
 
 The board hangs in a 3D scene and the camera moves between eight seats around it. The skies and orbs are fragment shaders. The trees, roofs and animals are painted onto canvases with a small watercolour routine. The orbs are knitted, and a popped one unravels into a thread that falls to the grass. On an upright phone the board is 11 orbs wide instead of 17. There are more notes at the top of `games/bubbles/src/main.js`.
 
+### Foxfire
+
+Lines, the old game of five in a row, played with wisps in a night forest. Tap a wisp, then an empty cell it can reach. Five or more of a kind in a row, column or diagonal leave the board. Each move that clears nothing grows three new wisps, and small buds show where they will come up and in which colour. The pale moon wisp fits any colour. The game ends when the board is full.
+
+Five wisps score 10, six score 18, seven 28. One move can be taken back. The board is saved after every move, so you can close the page and carry on later.
+
+A moving wisp melts, flows along its path as a stream and pulls itself together at the other end. Cleared wisps fly off as fireflies and stay in the forest for the rest of the game. Foxes sleep beside the board and walk about now and then, and more of them come as the score grows.
+
+It is one 2D canvas. The forest is painted once per screen size and the moving parts are drawn over it. Each fox is a small rig of joints whose poses blend into each other. There are more notes at the top of `games/foxfire/src/main.js`.
+
 ## How the repo is laid out
 
     index.html              the front page
@@ -39,7 +49,7 @@ Serve the repo root with any static server and open http://localhost:8000/.
 
 Before committing, run `node tools/stamp.mjs`. It hashes the front page and each game and puts the hash on their module URLs, so browsers fetch new code after a deployment. It also writes the hash to `version.json` next to each page. An open game checks that file when you come back to it. If the hash is newer it reloads itself, or during a game it shows a note you can tap.
 
-Add `?debug` to the Bubbles URL for a few console helpers on `window.__dbg`.
+Add `?debug` to the Bubbles or Foxfire URL for a few console helpers on `window.__dbg`.
 
 ## Adding a game
 

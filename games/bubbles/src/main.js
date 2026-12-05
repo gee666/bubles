@@ -1,12 +1,12 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=a83d7825';
-import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=a83d7825';
-import { makeYarn } from './yarn.js?v=a83d7825';
-import { makeFinale } from './finale.js?v=a83d7825';
-import { WORLDS } from './worlds.js?v=a83d7825';
-import { Sound } from './audio.js?v=a83d7825';
-import { gameStorage } from '../../../shared/storage.js?v=a83d7825';
-import { soundPanel } from '../../../shared/sound-panel.js?v=a83d7825';
+import { Painter, mk, PALETTE, paintClump, paintVine, paintBark, paintFloor, paintGrass, paintCradle, paintDash, paintSplat, paintGlow } from './paint.js?v=b9e91778';
+import { SKY_VS, SKY_FS, FLAT_VS, FLAT_FS, ORB_VS, ORB_FS, KNIT } from './shaders.js?v=b9e91778';
+import { makeYarn } from './yarn.js?v=b9e91778';
+import { makeFinale } from './finale.js?v=b9e91778';
+import { WORLDS } from './worlds.js?v=b9e91778';
+import { Sound } from './audio.js?v=b9e91778';
+import { gameStorage } from '../../../shared/storage.js?v=b9e91778';
+import { soundPanel } from '../../../shared/sound-panel.js?v=b9e91778';
 
 THREE.ColorManagement.enabled = false;
 
@@ -580,7 +580,7 @@ addEventListener('keydown', (e) => { if (e.key === 'm') panel.toggleAll(); });
 function setScore(cost, x, y, z) {
   G.score -= cost; $('score').textContent = fmt(G.score);
   const best = wins.length ? wins[0].s : null, gap = G.score - best;
-  $('best').textContent = best === null ? 'no cleared board yet' : 'best ' + fmt(best);
+  $('best').textContent = best === null ? '' : 'best ' + fmt(best);
   $('gap').textContent = best === null ? '' : gap >= 0 ? fmt(gap) + ' to spare' : fmt(-gap) + ' behind';
   $('gap').classList.toggle('behind', best !== null && gap < 0);
   if (cost && x !== undefined) {
@@ -660,7 +660,7 @@ async function newGame() {
   $('hud').classList.add('on'); $('world').textContent = G.world.def.name; markWorld(G.world.i);
   const r0 = U.uReveal.value;
   tween(1.5, (k) => { U.uReveal.value = lerp(r0, 0, k); });
-  caption(G.world.def.name, 'here the orbs are ' + G.world.def.note);
+  caption(G.world.def.name);
   cam({ dolly: 1.2, yaw: 0.3, pitch: -0.1, fov: 40 }, 1);
   await wait(0.7, true);
   seat = SEATS[(seatI = 0)]; cam(null, 1.1);
@@ -784,7 +784,7 @@ async function changeWorld(toI) {
   const to = G.pending; G.pending = null;
   sound.swell(); bars(true);
   G.swirl.type = to.def.form;
-  caption(to.def.name, 'the orbs turn into ' + to.def.note, 4200);
+  caption(to.def.name, '', 3200);
   $('world').textContent = to.def.name; markWorld(toI);
   // lift every orb off the board into a slow 3D flock and fly the camera round it
   cam({ dolly: 1.28, fov: 40, pitch: -0.05, yaw: 0, roll: 0 }, 0.9);
@@ -823,12 +823,9 @@ async function finish(won) {
     const old = wins.length ? wins[0].s : null, mine = { s: G.score, n: G.shots, t: Date.now() };
     wins.push(mine); wins.sort((a, b) => b.s - a.s); wins.length = Math.min(wins.length, 30);
     store.set('wins', wins);
-    const place = wins.indexOf(mine) + 1;
     $('endTitle').textContent = 'Every orb is gone';
-    $('endText').textContent = fmt(G.score) + ' of your million left, after ' + G.shots + ' shots.';
-    $('endBest').textContent = old === null ? 'Your first cleared board. That is the number to beat.'
-      : G.score > old ? 'A new best, ' + fmt(G.score - old) + ' more than the old one.'
-      : 'Your best is ' + fmt(old) + '.' + (place > 0 ? ' This one comes in at number ' + place + ' of ' + wins.length + '.' : '');
+    $('endText').textContent = 'Score ' + fmt(G.score);
+    $('endBest').textContent = old === null ? '' : G.score > old ? 'A new best' : 'Best ' + fmt(old);
     sound.win(); bars(true);
     { const n = G.next; G.next = null; if (n) { G.cur = n; tween(0.4, (k) => { n.scale = 0.7 * (1 - k); }).then(() => { if (G.cur === n) G.cur = null; }); } }
     seat = SEATS[(seatI = 0)];
@@ -841,8 +838,8 @@ async function finish(won) {
     await wait(5.2, true);
   } else {
     $('endTitle').textContent = 'The orbs reached the grass';
-    $('endText').textContent = 'You had ' + fmt(G.score) + ' left after ' + G.shots + ' shots, but only a cleared board counts.';
-    $('endBest').textContent = wins.length ? 'Your best is ' + fmt(wins[0].s) + '.' : '';
+    $('endText').textContent = 'Only a cleared board counts.';
+    $('endBest').textContent = wins.length ? 'Best ' + fmt(wins[0].s) : '';
     sound.lose(); bars(true);
     cam({ pitch: -0.25, dolly: 1.02, fov: 40 }, 0.7);
     tween(1.2, (k) => { orbU.uGrey.value = k; });

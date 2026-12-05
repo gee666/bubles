@@ -3,7 +3,7 @@
 // ground in loops until it fades.
 
 import * as THREE from '../vendor/three.module.min.js';
-import { KNIT } from './shaders.js?v=a83d7825';
+import { KNIT } from './shaders.js?v=b9e91778';
 
 const MAXT = 44, NP = 46, HALF = 0.05;
 const LINGER = 7, FADE = 1.6;

@@ -55,4 +55,14 @@ export const GAMES = [
       return best > 0 ? 'Best: ' + fmt(best) : null;
     },
   },
+  {
+    id: 'chompers',
+    name: 'Chompers',
+    tags: ['runner', 'pixel', 'reflexes'],
+    colors: ['#477a4c', '#ff9255', '#8b4a7a', '#241a4a', '#ff8ea4', '#fffaf0'],
+    best(store) {
+      const best = store.get('best', 0);
+      return best > 0 ? 'Best: ' + fmt(best) : null;
+    },
+  },
 ];

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Chompers · Mini Games Collection</title>
+<meta name="description" content="A crocodile runs, jumps and swims along the Nile, picking up false teeth that tourists lost. Pixel art that goes from dawn to night.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 8 7%27 shape-rendering=%27crispEdges%27%3E%3Cpath fill=%27%23ff8ea4%27 d=%27M1 0h6v1H1zM0 1h1v1H0zM7 1h1v1H7zM0 5h1v1H0zM7 5h1v1H7zM1 6h6v1H1z%27/%3E%3Cpath fill=%27%23fffaf0%27 d=%27M1 1h6v1H1zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM1 5h6v1H1z%27/%3E%3C/svg%3E">
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#2f2c57">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mini Games">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --bone: #fffaf0; --ink: #1a1024; --gum: #ff8ea4; }
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: #1a1024; overflow: hidden; touch-action: none; }
+  body { font-family: 'Silkscreen', 'Courier New', monospace; color: var(--bone); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 14px; pointer-events: none; }
+  #hud .fade { opacity: 0; transition: opacity .6s; }
+  #hud.on .fade { opacity: 1; }
+  .shadow { text-shadow: 2px 2px 0 rgba(20,10,30,.55); }
+  #score { font-size: 30px; line-height: 1; letter-spacing: 1px; }
+  #teeth { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 18px; line-height: 1; transition: transform .2s steps(3); transform-origin: left center; }
+  #teeth.bump { transform: scale(1.25); }
+  #teeth svg { width: 24px; height: 21px; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 rgba(20,10,30,.5)); }
+  #hud .right { display: flex; gap: 8px; }
+  #hud button { pointer-events: auto; width: 44px; height: 44px; padding: 0; color: var(--bone); background: rgba(26,16,36,.38); border: 0; cursor: pointer; font: inherit;
+    box-shadow: inset 0 0 0 2px rgba(255,250,240,.55); clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); transition: background .15s; }
+  #hud button:hover { background: rgba(255,250,240,.2); }
+  #hud button svg { display: block; margin: auto; width: 20px; height: 20px; shape-rendering: crispEdges; }
+  #hud button.off { opacity: .45; }
+  #pause[hidden] { display: none; }
+
+  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity .5s; z-index: 5; }
+  .panel.on { opacity: 1; pointer-events: auto; }
+  .panel .slab { padding: 22px 30px 26px; background: rgba(26,16,36,.58); box-shadow: inset 0 0 0 3px rgba(255,250,240,.18); max-width: calc(100vw - 32px); box-sizing: border-box;
+    clip-path: polygon(0 6px, 6px 6px, 6px 0, calc(100% - 6px) 0, calc(100% - 6px) 6px, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 6px calc(100% - 6px), 0 calc(100% - 6px)); }
+  .panel h1 { margin: 0; font-size: clamp(40px, 11vw, 92px); font-weight: 700; line-height: 1; letter-spacing: 2px; color: var(--bone);
+    text-shadow: 4px 4px 0 #ff8ea4, 8px 8px 0 rgba(26,16,36,.6); animation: chatter 3.2s steps(1) infinite; }
+  @keyframes chatter { 0%, 86%, 100% { transform: none; } 88% { transform: translateY(-3px); } 90% { transform: none; } 92% { transform: translateY(-3px); } }
+  .panel h2 { margin: 0 0 6px; font-size: clamp(34px, 8vw, 60px); font-weight: 700; line-height: 1; text-shadow: 3px 3px 0 #ff8ea4; }
+  .panel p { margin: 12px 0 0; font-size: clamp(15px, 2.6vw, 20px); line-height: 1.2; opacity: .9; }
+  #endScore { font-size: clamp(38px, 9vw, 64px); line-height: 1; opacity: 1; margin-top: 8px; }
+  #endBest { font-size: clamp(14px, 2.4vw, 18px); opacity: .75; }
+  .panel button { margin-top: 20px; font: inherit; font-size: 24px; font-weight: 700; color: var(--ink); background: var(--bone); border: 0; padding: 10px 28px 12px; cursor: pointer;
+    box-shadow: inset -4px -4px 0 rgba(26,16,36,.22), 0 0 0 0 #000; transition: transform .1s steps(2), background .15s;
+    clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
+  .panel button:hover, .panel button:focus-visible { background: #ffd7df; transform: translateY(-2px); outline: none; }
+  .panel button:active { transform: translateY(2px); }
+  #title { justify-content: flex-start; padding-top: max(13vh, 70px); }
+  #title .slab { background: none; box-shadow: none; }
+
+  #note { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 8px); font-size: clamp(14px, 2.4vw, 18px); line-height: 1.1; white-space: nowrap; max-width: calc(100vw - 120px);
+    padding: 8px 14px; background: rgba(26,16,36,.7); box-shadow: inset 0 0 0 2px rgba(255,250,240,.35); opacity: 0; transition: opacity .4s, transform .4s steps(4); pointer-events: none; z-index: 4; }
+  #note.on { opacity: 1; transform: translate(-50%, 0); }
+  #upd { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); display: none; font-size: 14px; padding: 6px 12px; color: var(--ink); background: var(--bone); cursor: pointer; white-space: nowrap; z-index: 6; }
+  #upd.on { display: block; }
+  @media (max-height: 460px) {
+    #title { padding-top: 6vh; }
+    .panel .slab { padding: 12px 22px 16px; }
+    .panel h1 { font-size: 52px; }
+    .panel button { margin-top: 12px; font-size: 20px; padding: 8px 22px 10px; }
+    #score { font-size: 24px; }
+    #teeth { font-size: 15px; }
+  }
+  @supports (padding: env(safe-area-inset-top)) { #hud { padding-top: calc(10px + env(safe-area-inset-top)); padding-left: calc(14px + env(safe-area-inset-left)); padding-right: calc(14px + env(safe-area-inset-right)); } }
+  @media (prefers-reduced-motion: reduce) { .panel h1 { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div class="fade shadow">
+    <div id="score">0</div>
+    <div id="teeth"><svg viewBox="0 0 8 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ff8ea4" d="M1 0h6v1H1zM0 1h1v1H0zM7 1h1v1H7zM0 5h1v1H0zM7 5h1v1H7zM1 6h6v1H1z"/><path fill="#fffaf0" d="M1 1h6v1H1zM1 2h1v1H1zM3 2h1v1H3zM5 2h1v1H5zM1 4h1v1H1zM3 4h1v1H3zM5 4h1v1H5zM1 5h6v1H1z"/></svg><span id="teethN">0</span></div>
+  </div>
+  <div class="right">
+    <button id="pause" class="fade" title="Pause" aria-label="Pause" hidden><svg viewBox="0 0 10 10" fill="currentColor"><path d="M2 1h2v8H2zM6 1h2v8H6z"/></svg></button>
+    <button id="snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 10 10" fill="currentColor"><path d="M1 3h2v4H1zM3 3h1v4H3zM4 2h1v6H4zM5 1h1v8H5zM7 3h1v1H7zM8 4h1v2H8zM7 6h1v1H7z"/></svg></button>
+    <button id="home" title="All games" aria-label="All games"><svg viewBox="0 0 10 10" fill="currentColor"><path d="M1 1h3v3H1zM6 1h3v3H6zM1 6h3v3H1zM6 6h3v3H6z"/></svg></button>
+  </div>
+</div>
+
+<div id="note" role="status"></div>
+
+<div id="title" class="panel on">
+  <div class="slab">
+    <h1>Chompers</h1>
+    <p>Somebody lost their teeth.</p>
+    <button id="begin">Play</button>
+  </div>
+</div>
+
+<div id="end" class="panel">
+  <div class="slab">
+    <h2 id="endTitle">Snap!</h2>
+    <p id="endScore">0</p>
+    <p id="endBest"></p>
+    <button id="replay">Again</button>
+  </div>
+</div>
+
+<div id="paused" class="panel">
+  <div class="slab">
+    <h2>Paused</h2>
+    <button id="resume">Go on</button>
+  </div>
+</div>
+
+<div id="upd">New version, tap to load</div>
+
+<script type="module" src="src/main.js?v=fe6b4157"></script>
+<script>
+// Loads the new game after a deployment. tools/stamp.mjs writes the same hash
+// into the module URL above and into version.json. The page asks for
+// version.json past every cache when it is opened or brought back to the front,
+// and if the hash there is not its own it loads itself again under a new URL,
+// which no cache has a copy of. During a run it only offers to.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mine = (/[?&]v=([0-9a-f]+)/.exec(document.querySelector('script[type=module]').src) || [])[1], next = null;
+  var q = new URLSearchParams(location.search), came = q.get('v');
+  if (came) {
+    if (came !== mine) try { sessionStorage.setItem('mini-games:chompers:failed', came); } catch (e) {}
+    q.delete('v'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  function go() {
+    try { if (sessionStorage.getItem('mini-games:chompers:failed') === next) return; } catch (e) {}
+    var p = new URLSearchParams(location.search); p.set('v', next);
+    location.replace(location.pathname + '?' + p + location.hash);
+  }
+  function check() {
+    if (!mine || document.hidden) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === mine) return;
+      next = j.v;
+      if ($('hud').classList.contains('on') && !$('end').classList.contains('on')) $('upd').classList.add('on'); else go();
+    }).catch(function () {});
+  }
+  $('upd').onclick = go;
+  $('home').onclick = function () { location.href = '../../'; };
+  addEventListener('pageshow', check);
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 5 * 60 * 1000);
+})();
+if ('serviceWorker' in navigator) addEventListener('load', function () {
+  navigator.serviceWorker.register('../../sw.js', { scope: '../../' }).catch(function () {});
+});
+</script>
+</body>
+</html>

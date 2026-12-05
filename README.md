@@ -46,6 +46,14 @@ On a phone, drag sideways to slide a stone and tap to turn it. Drag down to sink
 
 The water and sky are a fragment shader, and the colour of the water changes with each level. The rocks, standing stones and the island with its lighthouse are painted once per screen size. The kelp, jellyfish, fish, bubbles and the whale are drawn every frame. The cells of one piece are drawn joined as a single stone, and stay joined until a cleared row or the song parts them. The rules are in `games/whalesong/src/rules.js`, apart from all drawing. Add `?debug` to the URL for helpers on `window.__dbg`.
 
+### Chompers
+
+A runner like the little dinosaur Chrome shows when the internet is down, except it is a crocodile on the Nile and it has three floors to use. Tap the right half of the screen to jump, and hold it to jump higher. Hold the left half to dive into a pool, drop off a stone ledge or lie flat under a low ibis. On a keyboard it is Space or Up, and Down.
+
+On the bank there are jars, cobras in baskets, scarabs rolling dung at you, thorn hedges under the ledges and broken columns. In the pools there are logs, a felucca whose fisherman has his hook down, a hippo that yawns, catfish, and the Sphinx's nose, which has been lying on the bottom all along. Tourists have lost their false teeth up and down the river. A set is worth 10 points and a gold set 50, and distance counts as well. Now and then a pair of sunglasses turns up, and wearing them takes one bite for you. A plover rides on the croc's head and flies up when it dives.
+
+The picture is a few hundred pixels across, scaled up with no smoothing. The sky is a dithered ramp. A day runs from dawn through noon and dusk to night in two and a half minutes, so the colours change while you play, and every pool shows the world above it upside down. The rules and the layout of the run are in `games/chompers/src/world.js`, the picture in `draw.js`, and every creature in `sprites.js` as rows of letters. Add `?debug` to the URL for helpers on `window.__dbg`.
+
 ## How the repo is laid out
 
     index.html              the front page

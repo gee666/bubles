@@ -1,7 +1,7 @@
 // The front page: a painted night sky, one card per game, and an install button.
-import { GAMES } from './games.js?v=5b456850';
-import { artFor } from './art.js?v=5b456850';
-import { gameStorage } from '../shared/storage.js?v=5b456850';
+import { GAMES } from './games.js?v=877383f4';
+import { artFor } from './art.js?v=877383f4';
+import { gameStorage } from '../shared/storage.js?v=877383f4';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -128,7 +128,7 @@ function sizeCard(p) {
 
 let last = performance.now(), clock = 0;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; clock += dt;
   stepMotes(dt); drawSky(clock);
   for (const p of painters) {
     if (!p.on || !sizeCard(p)) continue;

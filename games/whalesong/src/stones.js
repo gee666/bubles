@@ -1,18 +1,18 @@
-// The stones. Each of the seven shapes has its own colour and its own carved
-// sign, and the cells of one piece are drawn joined, as one smooth stone.
-// A cell is painted once for every way it can be joined to its neighbours and
-// kept as a small picture, so a full well costs a couple of hundred drawImage
-// calls a frame.
-import { SHAPES, BOX } from './rules.js?v=efcef782';
+// The stones. Each of the seven shapes is a dark stone of its own colour with
+// a knot of light running through it; the cells of one piece are drawn joined,
+// as one stone carrying one knot. A cell is painted once for every way it can
+// be joined to its neighbours and kept as a small picture, so a full well
+// costs a couple of hundred drawImage calls a frame.
+import { SHAPES, BOX } from './rules.js?v=e9bb201e';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // I moon water, O honey, T heather, S moss, Z coral, J dusk blue, L amber.
-// The stone itself is dark and muted; the colour is carried by the inlaid line and the sign.
+// The stone is dark; the knot and its light carry the colour.
 export const PAL = [null,
-  { h: 186, s: 42, l: 28 }, { h: 40, s: 50, l: 35 }, { h: 266, s: 30, l: 38 }, { h: 150, s: 30, l: 27 },
-  { h: 2, s: 44, l: 37 }, { h: 219, s: 44, l: 34 }, { h: 22, s: 52, l: 35 },
+  { h: 184, s: 44, l: 21 }, { h: 42, s: 46, l: 23 }, { h: 268, s: 32, l: 27 }, { h: 146, s: 34, l: 19 },
+  { h: 4, s: 42, l: 26 }, { h: 216, s: 46, l: 25 }, { h: 24, s: 48, l: 24 },
 ];
 export const hsl = (c, dl = 0, a = 1, ds = 0) => `hsla(${c.h},${clamp(c.s + ds, 0, 100)}%,${clamp(c.l + dl, 0, 100)}%,${a})`;
 export const glowColor = (k, a = 1) => `hsla(${PAL[k].h},90%,80%,${a})`;
@@ -44,102 +44,95 @@ export function cellPath(g, x, y, cs, mask, inset, rad, ext = 0, notch = false) 
   g.closePath();
 }
 
-function spiral(g, cx, cy, r, turns, a0, dir = 1) {
-  const n = Math.ceil(turns * 16);
-  g.beginPath();
-  for (let i = 0; i <= n; i++) {
-    const u = i / n, a = a0 + dir * u * turns * TAU, rr = r * u;
-    if (i) g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else g.moveTo(cx, cy);
+// The knot. A band of two strands runs through every cell of a piece: it
+// plaits where the piece runs straight or turns, parts three ways where three
+// cells meet, and loops back at each end, so the whole piece carries one
+// closed knot. Each strand enters and leaves a cell at two fixed places on a
+// joined side, which is why a piece cut by a cleared row still closes: the cut
+// cell simply becomes an end. Paths are in a unit cell and drawn for one
+// canonical set of joined sides, then turned.
+const A = 0.17, C = 0.5, E = 0.08;
+const CANON = [
+  // [joined sides, strands]; each strand is a list of cubic segments, the first point is the start
+  [0, [[[C - 0.25, C], [C - 0.25, C - 0.33, C + 0.25, C - 0.33, C + 0.25, C], [C + 0.25, C + 0.33, C - 0.25, C + 0.33, C - 0.25, C]]]],
+  // an end: joined above, the band comes down, swells and turns back
+  [1, [[[C - A, -E], [C - A, 0.26, C - 0.33, 0.36, C - 0.33, 0.6], [C - 0.33, 0.8, C - 0.15, 0.87, C, 0.87], [C + 0.15, 0.87, C + 0.33, 0.8, C + 0.33, 0.6], [C + 0.33, 0.36, C + A, 0.26, C + A, -E]]]],
+  // straight through, above to below: the strands change sides
+  [5, [[[C + A, -E], [C + A, 0.36, C - A, 0.64, C - A, 1 + E]], [[C - A, -E], [C - A, 0.36, C + A, 0.64, C + A, 1 + E]]]],
+  // a turn, above to the right: the strands cross on the way round
+  [3, [[[C + A, -E], [C + A, 0.44, 0.56, C + A, 1 + E, C + A]], [[C - A, -E], [C - A, 0.22, 0.78, C - A, 1 + E, C - A]]]],
+  // three ways, all but below
+  [11, [[[-E, C + A], [0.3, C + A + 0.13, 0.7, C + A + 0.13, 1 + E, C + A]], [[-E, C - A], [0.2, C - A, C - A, 0.2, C - A, -E]], [[C + A, -E], [C + A, 0.2, 0.8, C - A, 1 + E, C - A]]]],
+  // four ways
+  [15, [[[-E, C - A], [0.2, C - A, C - A, 0.2, C - A, -E]], [[C + A, -E], [C + A, 0.2, 0.8, C - A, 1 + E, C - A]], [[1 + E, C + A], [0.8, C + A, C + A, 0.8, C + A, 1 + E]], [[C - A, 1 + E], [C - A, 0.8, 0.2, C + A, -E, C + A]]]],
+];
+const turnMask = (m) => ((m << 1) | (m >> 3)) & 15;
+function knotFor(mask) {
+  for (const [canon, strands] of CANON) {
+    let m = canon;
+    for (let r = 0; r < 4; r++) { if (m === mask) return [r, strands]; m = turnMask(m); }
   }
-  g.stroke();
+  return [0, CANON[0][1]];
 }
-
-// the sign carved into each kind of stone, stroked with whatever the context holds
-export function rune(g, k, cx, cy, r) {
-  g.lineCap = 'round'; g.lineJoin = 'round';
-  if (k === 1) {
-    // two waves
-    for (const dy of [-0.38, 0.38]) {
-      g.beginPath();
-      for (let i = 0; i <= 12; i++) { const u = i / 12 * 2 - 1, x = cx + u * r, y = cy + dy * r + Math.sin(u * Math.PI * 1.5) * r * 0.24; if (i) g.lineTo(x, y); else g.moveTo(x, y); }
-      g.stroke();
-    }
-  } else if (k === 2) {
-    // a ring around a seed
-    g.beginPath(); g.arc(cx, cy, r * 0.85, 0, TAU); g.stroke();
-    g.beginPath(); g.arc(cx, cy, r * 0.3, 0, TAU); g.stroke();
-  } else if (k === 3) {
-    // three arms turning about the middle
-    for (let j = 0; j < 3; j++) {
-      g.beginPath();
-      for (let i = 0; i <= 12; i++) { const u = i / 12, a = j * TAU / 3 - 0.6 + u * 2.3, rr = r * u; if (i) g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else g.moveTo(cx, cy); }
-      g.stroke();
-    }
-  } else if (k === 4) {
-    // a leaf
-    g.beginPath(); g.moveTo(cx - r * 0.8, cy + r * 0.7); g.quadraticCurveTo(cx - r * 0.7, cy - r * 0.8, cx + r * 0.8, cy - r * 0.7);
-    g.quadraticCurveTo(cx + r * 0.7, cy + r * 0.8, cx - r * 0.8, cy + r * 0.7); g.stroke();
-    g.beginPath(); g.moveTo(cx - r * 0.8, cy + r * 0.7); g.lineTo(cx + r * 0.35, cy - r * 0.3); g.stroke();
-  } else if (k === 5) {
-    // a star of four points
-    g.beginPath();
-    for (let i = 0; i < 8; i++) { const a = i * TAU / 8 - Math.PI / 2, rr = i % 2 ? r * 0.32 : r; if (i) g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); else g.moveTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
-    g.closePath(); g.stroke();
-  } else if (k === 6) {
-    // a young moon
-    g.beginPath(); g.arc(cx, cy, r * 0.85, Math.PI * 0.35, Math.PI * 1.65); g.stroke();
-    g.beginPath(); g.arc(cx + r * 0.55, cy, r * 0.82, Math.PI * 0.62, Math.PI * 1.38); g.stroke();
-  } else {
-    // a shell
-    spiral(g, cx, cy, r, 1.8, 0.4);
-  }
+function strandPath(g, s) {
+  g.beginPath(); g.moveTo(s[0][0], s[0][1]);
+  for (let i = 1; i < s.length; i++) g.bezierCurveTo(s[i][0], s[i][1], s[i][2], s[i][3], s[i][4], s[i][5]);
+}
+// Strokes the knot of one cell. layers is a list of [width, style]; every strand gets all of
+// them before the next strand is drawn, so a later strand's dark edge passes over an earlier one.
+function knot(g, mask, x, y, size, layers) {
+  const [r, strands] = knotFor(mask);
+  g.save(); g.translate(x + size / 2, y + size / 2); g.rotate(r * Math.PI / 2); g.scale(size, size); g.translate(-0.5, -0.5);
+  g.lineCap = 'butt'; g.lineJoin = 'round';
+  for (const s of strands) for (const [w, style] of layers) { strandPath(g, s); g.lineWidth = w; g.strokeStyle = style; g.stroke(); }
+  g.restore();
 }
 
 export function createStones() {
-  let cs = 0, dpr = 1, dev = 0, cache = new Map(), glows = [];
+  let cs = 0, dpr = 1, dev = 0, cache = new Map(), glows = new Map();
   const BLEED = 1;
 
   function body(k, mask) {
     const c = PAL[k], size = dev + BLEED * 2, cv = document.createElement('canvas');
     cv.width = cv.height = size;
     const g = cv.getContext('2d'), rng = seeded(k * 97 + mask * 13 + 5), o = BLEED, ext = dev * 0.6;
-    const inset = dev * 0.035, rad = dev * 0.17, d = dev * 0.05;
+    const inset = dev * 0.04, rad = dev * 0.26, d = dev * 0.05;
     const path = (dx = 0, dy = 0) => cellPath(g, o + dx, o + dy, dev, mask, inset, rad, ext, k !== 2);
     path(); g.fillStyle = hsl(c); g.fill();
     g.save(); g.clip();
-    // weathered stone: uneven pigment, then fine grain
+    // dark stone, washed unevenly and grained
     for (let i = 0; i < 5; i++) {
-      const x = o + rng() * dev, y = o + rng() * dev, r = dev * (0.25 + rng() * 0.4), gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, rng() < 0.45 ? hsl(c, 9, 0.22) : hsl(c, -12, 0.32)); gr.addColorStop(1, hsl(c, 0, 0));
+      const x = o + rng() * dev, y = o + rng() * dev, r = dev * (0.3 + rng() * 0.4), gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, rng() < 0.5 ? hsl(c, 8, 0.25) : hsl(c, -9, 0.4)); gr.addColorStop(1, hsl(c, 0, 0));
       g.fillStyle = gr; g.fillRect(0, 0, size, size);
     }
-    for (let i = 0; i < 46; i++) {
-      g.fillStyle = rng() < 0.5 ? hsl(c, 20, 0.14) : hsl(c, -20, 0.26);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = rng() < 0.5 ? hsl(c, 16, 0.14) : hsl(c, -14, 0.3);
       g.beginPath(); g.arc(o + rng() * dev, o + rng() * dev, dev * (0.006 + rng() * 0.012), 0, TAU); g.fill();
     }
-    // a narrow bevel: light from above on the free edges, shade below
+    // the knot's light lies on the stone around it
+    const lg = g.createRadialGradient(o + dev / 2, o + dev / 2, 0, o + dev / 2, o + dev / 2, dev * 0.62);
+    lg.addColorStop(0, `hsla(${c.h},80%,60%,.34)`); lg.addColorStop(1, `hsla(${c.h},80%,60%,0)`);
+    g.fillStyle = lg; g.fillRect(0, 0, size, size);
     g.lineWidth = d * 2.2;
-    g.strokeStyle = hsl(c, -22, 0.6); path(-d, -d); g.stroke();
-    g.strokeStyle = hsl(c, 26, 0.34, -6); path(d, d); g.stroke();
-    // a fine bright line inlaid a little way in, following the outline of the whole piece
-    g.lineWidth = Math.max(1, dev * 0.032); g.strokeStyle = `hsla(${c.h},${Math.min(100, c.s + 40)}%,74%,.72)`; g.lineJoin = 'round';
-    cellPath(g, o, o, dev, mask, dev * 0.15, dev * 0.09, ext, k !== 2); g.stroke();
+    g.strokeStyle = hsl(c, -14, 0.6); path(-d, -d); g.stroke();
+    g.strokeStyle = `hsla(${c.h},60%,70%,.3)`; path(d, d); g.stroke();
+    knot(g, mask, o, o, dev, [[0.17, hsl(c, -12, 0.92)], [0.105, `hsla(${c.h},${c.s + 34}%,${c.l + 36}%,1)`], [0.036, `hsla(${c.h},100%,90%,.9)`]]);
     g.restore();
-    g.lineWidth = Math.max(1.2, dev * 0.05); g.strokeStyle = hsl(c, -30, 0.96, -6); path(); g.stroke();
-    // the sign, cut thin
-    g.lineWidth = Math.max(1, dev * 0.042); g.strokeStyle = `hsla(${c.h},${Math.min(100, c.s + 44)}%,82%,.85)`;
-    rune(g, k, o + dev / 2, o + dev / 2, dev * 0.17);
+    g.lineWidth = Math.max(1.2, dev * 0.05); g.strokeStyle = hsl(c, -15, 0.96); path(); g.stroke();
     return cv;
   }
 
-  function glow(k) {
-    const size = Math.ceil(dev * 2.4), cv = document.createElement('canvas'), m = size / 2;
+  // the knot alight, with its halo; drawn over a stone with the 'lighter' blend
+  function glow(k, mask) {
+    const size = Math.ceil(dev * 2), cv = document.createElement('canvas'), m = size / 2, h = PAL[k].h;
     cv.width = cv.height = size;
     const g = cv.getContext('2d'), gr = g.createRadialGradient(m, m, 0, m, m, m);
-    gr.addColorStop(0, `hsla(${PAL[k].h},90%,72%,.42)`); gr.addColorStop(0.35, `hsla(${PAL[k].h},90%,64%,.16)`); gr.addColorStop(1, `hsla(${PAL[k].h},90%,60%,0)`);
+    gr.addColorStop(0, `hsla(${h},90%,70%,.36)`); gr.addColorStop(0.4, `hsla(${h},90%,64%,.14)`); gr.addColorStop(1, `hsla(${h},90%,60%,0)`);
     g.fillStyle = gr; g.fillRect(0, 0, size, size);
-    g.lineWidth = Math.max(1.2, dev * 0.055); g.strokeStyle = `hsla(${PAL[k].h},100%,92%,.95)`;
-    rune(g, k, m, m, dev * 0.17);
+    g.save(); g.beginPath(); g.rect(m - dev / 2, m - dev / 2, dev, dev); g.clip();
+    knot(g, mask, m - dev / 2, m - dev / 2, dev, [[0.16, `hsla(${h},100%,74%,.35)`], [0.09, `hsla(${h},100%,90%,.95)`]]);
+    g.restore();
     return cv;
   }
 
@@ -148,7 +141,7 @@ export function createStones() {
     // cell is the size of a cell in CSS pixels; it comes back snapped to whole device pixels
     resize(cell, ratio) {
       dpr = ratio; dev = Math.max(4, Math.floor(cell * dpr)); cs = dev / dpr;
-      cache = new Map(); glows = [];
+      cache = new Map(); glows = new Map();
       return cs;
     },
     draw(g, k, mask, x, y, scale = 1) {
@@ -157,9 +150,10 @@ export function createStones() {
       const b = BLEED / dpr * scale, w = (dev + BLEED * 2) / dpr * scale;
       g.drawImage(s, x - b, y - b, w, w);
     },
-    // the lit sign, drawn over a stone; meant for the 'lighter' blend
-    glow(g, k, x, y, scale = 1) {
-      const s = glows[k] || (glows[k] = glow(k)), w = s.width / dpr * scale;
+    glow(g, k, mask, x, y, scale = 1) {
+      let s = glows.get(k * 16 + mask);
+      if (!s) glows.set(k * 16 + mask, (s = glow(k, mask)));
+      const w = s.width / dpr * scale;
       g.drawImage(s, x + cs * scale / 2 - w / 2, y + cs * scale / 2 - w / 2, w, w);
     },
     // a whole piece in its first rotation, centred on a point; for the bubbles beside the well

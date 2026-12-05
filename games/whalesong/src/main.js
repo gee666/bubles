@@ -10,13 +10,13 @@
 // drawn over it in 2D, back to front: sky and scenery, the well, the stones,
 // the sea bed and kelp in front, the bubbles that hold the next stones.
 // Add ?debug to the URL for a few helpers on window.__dbg.
-import * as R from './rules.js?v=efcef782';
-import { COLS, ROWS, TOP, SHAPES, BOX, SONG_FULL } from './rules.js?v=efcef782';
-import { createStones, PAL, glowColor } from './stones.js?v=efcef782';
-import { createSea } from './sea.js?v=efcef782';
-import { createSound } from './audio.js?v=efcef782';
-import { gameStorage } from '../../../shared/storage.js?v=efcef782';
-import { soundPanel } from '../../../shared/sound-panel.js?v=efcef782';
+import * as R from './rules.js?v=e9bb201e';
+import { COLS, ROWS, TOP, SHAPES, BOX, SONG_FULL } from './rules.js?v=e9bb201e';
+import { createStones, PAL, glowColor } from './stones.js?v=e9bb201e';
+import { createSea } from './sea.js?v=e9bb201e';
+import { createSound } from './audio.js?v=e9bb201e';
+import { gameStorage } from '../../../shared/storage.js?v=e9bb201e';
+import { soundPanel } from '../../../shared/sound-panel.js?v=e9bb201e';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -500,7 +500,7 @@ function draw() {
     // its signs burn brighter the closer it is to setting
     g.globalCompositeOperation = 'lighter';
     g.globalAlpha = born * clamp(0.42 + 0.12 * Math.sin(t * 3) + (lockT / LOCK) * 0.5, 0, 1);
-    cells.forEach(([cx, cy]) => stones.glow(g, p.k, cx * cs, cy * cs));
+    cells.forEach(([cx, cy], i) => stones.glow(g, p.k, masks[i], cx * cs, cy * cs));
     g.restore();
   }
 
@@ -521,7 +521,7 @@ function draw() {
     if (off[i] < -0.05) a += 0.3;
     if (a < 0.03) continue;
     g.globalAlpha = Math.min(1, a);
-    stones.glow(g, k, cellX(x), cellY(y + off[i]));
+    stones.glow(g, k, clearing && clearing.has(y) ? 0 : S.link[i], cellX(x), cellY(y + off[i]));
   }
   g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
   g.restore();

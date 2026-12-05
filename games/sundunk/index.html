@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Sundunk · Mini Games Collection</title>
+<meta name="description" content="One-button basketball on a roof. Tap to hop the ball into the hoop before the sun goes down at the end of the street.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%279%27 fill=%27%23c8457a%27/%3E%3Crect y=%2720%27 width=%2732%27 height=%2712%27 fill=%27%23241532%27/%3E%3Ccircle cx=%2716%27 cy=%2717%27 r=%279%27 fill=%27%23f08a3c%27/%3E%3Cpath d=%27M7 17h18M16 8v18%27 stroke=%27%23341610%27 stroke-width=%271.4%27/%3E%3C/svg%3E">
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#0d0e14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mini Games">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Fraunces:ital,opsz,wght@0,9..144,500;1,9..144,500;1,9..144,900&display=swap" rel="stylesheet">
+<style>
+  :root { --cream: #fff3dc; --ink: #2a1432; --serif: 'Fraunces', Georgia, 'Times New Roman', serif; --sab: env(safe-area-inset-bottom, 0px); }
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: #1a1030; overflow: hidden; touch-action: none; }
+  body { font-family: var(--serif); color: var(--cream); user-select: none; -webkit-user-select: none; }
+  canvas { position: fixed; left: 0; top: 0; display: block; }
+  #sky { width: 100%; height: 100%; background: linear-gradient(#26548f, #f29a66 62%, #ffd070 84%, #2a1838 84%); }
+  #fx { cursor: pointer; }
+  #grain, #vig { position: fixed; inset: 0; pointer-events: none; }
+  #grain { opacity: .2; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #vig { background: radial-gradient(ellipse at 50% 50%, rgba(20,6,30,0) 58%, rgba(20,6,30,.42) 100%); }
+
+  #hud { position: fixed; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 10px 14px; pointer-events: none; text-shadow: 0 2px 10px rgba(30,8,40,.55); }
+  @supports (padding: env(safe-area-inset-top)) { #hud { padding: calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left)); } }
+  .fade { opacity: 0; transition: opacity .7s; }
+  body.on .fade { opacity: 1; }
+  #score { font: italic 900 56px/.86 var(--serif); letter-spacing: -.01em; transform-origin: 20% 60%; }
+  #score.bump { animation: bump .45s cubic-bezier(.2,1.7,.4,1); }
+  @keyframes bump { 30% { transform: scale(1.32) rotate(-5deg); color: #ffe08a; } }
+  #best { font: italic 500 17px/1.3 var(--serif); opacity: .8; padding-left: 3px; }
+  #hud > div:last-child { display: flex; align-items: center; gap: 8px; }
+  #hud button { pointer-events: auto; display: grid; place-items: center; flex: none; font: 500 24px/1 var(--serif); color: inherit; background: rgba(40,16,50,.34); border: 1.5px solid rgba(255,243,220,.5); border-radius: 50%; width: 44px; height: 44px; margin: 0; padding: 0; cursor: pointer; transition: background .2s, transform .2s; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+  #hud button svg { display: block; opacity: .95; }
+  #hud button:active { transform: scale(.94); }
+  #hud button.off { opacity: .5; text-decoration: line-through; }
+
+  #note { position: fixed; left: 50%; top: 22%; transform: translate(-50%, 8px); max-width: calc(100vw - 32px); box-sizing: border-box; padding: 5px 18px 7px; font: italic 500 20px/1.15 var(--serif); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: var(--ink); background: rgba(255,243,220,.92); border-radius: 22px; box-shadow: 0 6px 22px rgba(30,8,40,.35); opacity: 0; pointer-events: none; transition: opacity .45s, transform .45s; }
+  #note.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .panel { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; box-sizing: border-box; padding: 64px 20px calc(20px + var(--sab));
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .7s, visibility 0s .7s; cursor: pointer;
+    background: radial-gradient(ellipse 80% 55% at 50% 47%, rgba(30,10,44,.16), rgba(30,10,44,0) 75%); text-shadow: 0 3px 18px rgba(30,8,40,.75); }
+  .panel.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .7s; }
+  .panel h1 { font: italic 900 min(19vw, 30vh, 150px)/.9 var(--serif); letter-spacing: -.025em; margin: 0; padding: 0 .08em .06em;
+    background: linear-gradient(175deg, #fffaf0 25%, #ffd98c 62%, #ff9e6b 95%); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none; filter: drop-shadow(0 4px 16px rgba(40,8,40,.55)); }
+  .panel h2 { font: italic 900 min(12vw, 16vh, 76px)/1 var(--serif); letter-spacing: -.015em; margin: 0; }
+  .panel p { font: italic 500 min(5.2vw, 5.4vh, 23px)/1.2 var(--serif); margin: .5em 0 0; max-width: 20em; }
+  #overScore { font: italic 900 min(34vw, 34vh, 190px)/.95 var(--serif); letter-spacing: -.03em; color: #ffe08a; margin: 0; }
+  #overBest { opacity: .85; margin: 0; }
+  .panel button { flex: none; margin-top: min(5vh, 34px); font: italic 900 min(7vw, 7.5vh, 30px)/1 var(--serif); color: var(--ink); background: var(--cream); border: 0; padding: .42em 1.5em .5em; border-radius: 99px; cursor: pointer; box-shadow: 0 6px 26px rgba(30,8,40,.5), inset 0 -3px 0 rgba(200,120,80,.35); transition: transform .2s; }
+  .panel button:hover { transform: scale(1.05); }
+  .panel button:active { transform: scale(.96); }
+  #over { cursor: default; background: radial-gradient(ellipse 80% 60% at 50% 47%, rgba(8,6,26,.55), rgba(8,6,26,0) 78%); }
+
+  #upd { position: fixed; left: 50%; top: 66px; transform: translateX(-50%); display: none; font: italic 500 17px/1.2 var(--serif); padding: 5px 16px 7px; color: var(--ink); background: var(--cream); border-radius: 18px; cursor: pointer; box-shadow: 0 3px 14px rgba(0,0,0,.5); white-space: nowrap; z-index: 3; }
+  #upd.on { display: block; }
+
+  @media (max-height: 520px) {
+    #score { font-size: 42px; }
+    #best { font-size: 15px; }
+    #hud button { width: 40px; height: 40px; }
+    #note { top: 15%; font-size: 18px; }
+    .panel { padding-top: 20px; }
+  }
+  @media (prefers-reduced-motion: reduce) { #score.bump { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<canvas id="fx"></canvas>
+<div id="grain"></div>
+<div id="vig"></div>
+
+<div id="hud">
+  <div class="fade"><div id="score">0</div><div id="best"></div></div>
+  <div><button id="home" title="All games" aria-label="All games"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="5.5" cy="5.5" r="3.4"/><circle cx="14.5" cy="5.5" r="3.4"/><circle cx="5.5" cy="14.5" r="3.4"/><circle cx="14.5" cy="14.5" r="3.4"/></svg></button><button id="snd" title="Sound" aria-label="Sound">&#9834;</button></div>
+</div>
+
+<div id="note" role="status"></div>
+
+<div id="title" class="panel on">
+  <h1>Sundunk</h1>
+  <p>Tap to hop. Score before the sun sets.</p>
+  <button id="begin">Play</button>
+</div>
+
+<div id="over" class="panel">
+  <h2>Night fell</h2>
+  <div id="overScore">0</div>
+  <p id="overBest"></p>
+  <button id="retry">Again</button>
+</div>
+
+<div id="upd">A newer version is out. Tap to load it.</div>
+
+<script type="module" src="src/main.js?v=74239b63"></script>
+<script>
+// Loads the new game after a deployment. tools/stamp.mjs writes the same hash
+// into the module URL above and into version.json. The page asks for
+// version.json past every cache when it is opened or brought back to the front.
+// If the hash there is not its own, it loads itself again under a new URL that
+// no cache has a copy of. During a game it only offers to.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mine = (/[?&]v=([0-9a-f]+)/.exec(document.querySelector('script[type=module]').src) || [])[1], next = null;
+  var q = new URLSearchParams(location.search), came = q.get('v');
+  if (came) {
+    // we were sent here for a version and did not get it: do not try that one again
+    if (came !== mine) try { sessionStorage.setItem('mini-games:sundunk:failed', came); } catch (e) {}
+    q.delete('v'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  function go() {
+    try { if (sessionStorage.getItem('mini-games:sundunk:failed') === next) return; } catch (e) {}
+    var p = new URLSearchParams(location.search); p.set('v', next);
+    location.replace(location.pathname + '?' + p + location.hash);
+  }
+  function check() {
+    if (!mine || document.hidden) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === mine) return;
+      next = j.v;
+      if (document.body.classList.contains('busy')) $('upd').classList.add('on'); else go();
+    }).catch(function () {});
+  }
+  $('upd').onclick = go;
+  $('home').onclick = function () { location.href = '../../'; };
+  addEventListener('pageshow', check);
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 5 * 60 * 1000);
+})();
+// the whole collection installs as one app; the worker lives at the site root
+if ('serviceWorker' in navigator) addEventListener('load', function () {
+  navigator.serviceWorker.register('../../sw.js', { scope: '../../' }).catch(function () {});
+});
+</script>
+</body>
+</html>

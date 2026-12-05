@@ -54,6 +54,14 @@ On the bank there are jars, cobras in baskets, scarabs rolling dung at you, thor
 
 The picture is a few hundred pixels across, scaled up with no smoothing. The sky is a dithered ramp. A day runs from dawn through noon and dusk to night in two and a half minutes, so the colours change while you play, and every pool shows the world above it upside down. The rules and the layout of the run are in `games/chompers/src/world.js`, the picture in `draw.js`, and every creature in `sprites.js` as rows of letters. Add `?debug` to the URL for helpers on `window.__dbg`.
 
+### Sundunk
+
+One-button basketball on a roof, after Tap-Tap Shots. A tap throws the ball up and a little towards the open hoop. There is a hoop on each pole and they take turns. A ball that leaves the court on one side comes back in on the other, so a ball stuck under the hoop can go round for another try. A shot that touches neither rim nor board is worth 2, and each clean shot in a row is worth one more.
+
+There is no timer bar. The sun goes down at the end of the street while you play, and every basket pushes it back up. The sky, the city and the roof go from afternoon through sunset to dusk with it. When the sun is gone the game ends the next time the ball lands, and a ball still in the air may drop in and save the day. Then the windows light up and paper lanterns rise over the city. During play a lantern drifts up through the court now and then. Hitting it is worth a point and some daylight.
+
+The sky, sun, clouds and the three rows of buildings are one fragment shader driven by a single number, the height of the sun. The roof, hoops, bulbs, pigeons and ball are drawn on a 2D canvas in colours mixed from the same number. Each net is a small cloth of 36 points and the ball pushes its threads aside. The hoop that is not in use folds up against its pole and slides to a new height. The music is a four-chord loop with a soft beat, made in the page. The rules are in `games/sundunk/src/game.js`, apart from all drawing. Add `?debug` to the URL for helpers on `window.__dbg`.
+
 ## How the repo is laid out
 
     index.html              the front page

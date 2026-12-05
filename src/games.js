@@ -65,4 +65,14 @@ export const GAMES = [
       return best > 0 ? 'Best: ' + fmt(best) : null;
     },
   },
+  {
+    id: 'sundunk',
+    name: 'Sundunk',
+    tags: ['basketball', 'one tap', 'reflexes'],
+    colors: ['#2a2a6c', '#c2466f', '#ff8a4a', '#ffd27a', '#f08a3c', '#fff3dc'],
+    best(store) {
+      const best = store.get('best', 0);
+      return best > 0 ? 'Best: ' + fmt(best) : null;
+    },
+  },
 ];

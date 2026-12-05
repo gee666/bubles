@@ -9,7 +9,7 @@ export function artFor(game) {
   return (ART[game.id] || plain)(game);
 }
 
-const ART = { bubbles, foxfire, moonseed, whalesong, chompers };
+const ART = { bubbles, foxfire, moonseed, whalesong, chompers, sundunk };
 
 // ------------------------------------------------------------- Bubbles
 // A little board of orbs hanging in a dusk sky. The guide dots sweep, a shot
@@ -515,6 +515,114 @@ function chompers() {
     const k = Math.max(w / LW, h / LH);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(cv, (w - LW * k) / 2, (h - LH * k) / 2, LW * k, LH * k);
+  };
+}
+
+// ------------------------------------------------------------- Sundunk
+// A roof at sunset. The sun sits at the end of the street, and a ball hops
+// across and drops through the hoop, which lifts the sun a little each time.
+function sundunk() {
+  let rng = 11;
+  const rand = () => ((rng = (rng * 16807) % 2147483647) / 2147483647);
+  // buildings on both sides of the street: x and width as parts of the card's width, height of its height
+  const rows = [0.5, 0.75, 1].map((depth) => {
+    const out = [];
+    for (let x = -0.02; x < 1; ) {
+      const bw = 0.05 + rand() * 0.05, mid = Math.abs(x + bw / 2 - 0.5), gap = depth * 0.17;
+      if (mid > gap) out.push({ x, w: bw * 0.9, h: (0.1 + rand() * 0.2 + mid * 0.5) * (0.5 + depth * 0.55), seed: rand() });
+      x += bw;
+    }
+    return { depth, list: out };
+  });
+  return function draw(ctx, w, h, t) {
+    const cyc = (t % 3.2) / 3.2, gy = h * 0.84;
+    // each basket pushes the sun up, then it sinks again
+    const sunY = gy - h * (0.02 + 0.2 * Math.exp(-cyc * 2.2) + 0.03 * (1 - cyc));
+    let g = ctx.createLinearGradient(0, 0, 0, gy);
+    g.addColorStop(0, '#2a2a6c'); g.addColorStop(0.45, '#c2466f'); g.addColorStop(0.8, '#ff8a4a'); g.addColorStop(1, '#ffd27a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    g = ctx.createRadialGradient(w / 2, sunY, 0, w / 2, sunY, h * 0.75);
+    g.addColorStop(0, 'rgba(255,214,140,.8)'); g.addColorStop(0.35, 'rgba(255,150,90,.3)'); g.addColorStop(1, 'rgba(255,120,90,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, gy);
+    ctx.fillStyle = '#fff1c4'; ctx.beginPath(); ctx.arc(w / 2, sunY, h * 0.15, 0, TAU); ctx.fill();
+    // thin clouds
+    ctx.fillStyle = 'rgba(255,190,150,.35)';
+    for (let i = 0; i < 4; i++) {
+      const x = ((i * 0.31 + t * 0.008 * (1 + i * 0.3)) % 1.3 - 0.15) * w, y = h * (0.14 + i * 0.09);
+      ctx.beginPath(); ctx.ellipse(x, y, w * 0.13, h * 0.012, 0, 0, TAU); ctx.fill();
+    }
+    for (const row of rows) {
+      const d = row.depth, c = [255 - 215 * d, 150 - 125 * d, 110 - 60 * d];
+      for (const b of row.list) {
+        const x = b.x * w, bw = b.w * w, bh = b.h * h;
+        ctx.fillStyle = `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+        ctx.fillRect(x, gy - bh, bw, bh);
+        if (b.seed > 0.5) ctx.fillRect(x + bw * 0.46, gy - bh - h * 0.05, Math.max(1, bw * 0.08), h * 0.05);
+        // windows, a few of them lit
+        const n = 3, ww = bw / (n * 2 + 1), wh = h * 0.022;
+        for (let j = 0; j * wh * 2 < bh - wh * 2; j++) for (let i = 0; i < n; i++) {
+          const k = (Math.sin(b.seed * 90 + i * 12.9 + j * 78.2) * 43758.5) % 1;
+          if (Math.abs(k) > 0.3) continue;
+          ctx.fillStyle = `rgba(255,214,140,${0.25 + 0.6 * d})`;
+          ctx.fillRect(x + ww * (1 + i * 2), gy - bh + wh * (1 + j * 2), ww, wh);
+        }
+        ctx.fillStyle = `rgba(255,170,100,${0.5 * d})`;
+        ctx.fillRect(b.x < 0.5 ? x + bw - 1.5 : x, gy - bh, 1.5, bh);
+      }
+    }
+    // the roof
+    ctx.fillStyle = '#5a3350'; ctx.fillRect(0, gy, w, h * 0.04);
+    g = ctx.createLinearGradient(w * 0.25, 0, w * 0.75, 0);
+    g.addColorStop(0, 'rgba(255,170,100,0)'); g.addColorStop(0.5, 'rgba(255,190,120,.7)'); g.addColorStop(1, 'rgba(255,170,100,0)');
+    ctx.fillStyle = g; ctx.fillRect(w * 0.25, gy, w * 0.5, h * 0.04);
+    ctx.fillStyle = '#1e1230'; ctx.fillRect(0, gy + h * 0.04, w, h);
+    // bulbs on a wire
+    const px = w * 0.86, lx = w * 0.14;
+    ctx.strokeStyle = '#1e1230'; ctx.lineWidth = 1; ctx.beginPath();
+    ctx.moveTo(lx, h * 0.1); ctx.quadraticCurveTo(w / 2, h * 0.2, px, h * 0.1); ctx.stroke();
+    for (let i = 1; i < 10; i++) {
+      const u = i / 10, x = lx + (px - lx) * u, y = h * (0.1 + 0.2 * u * (1 - u)) + 2;
+      ctx.fillStyle = ['#ffd27a', '#ff966e', '#ffecbe', '#ff7a8c', '#96e2d0'][i % 5];
+      ctx.globalAlpha = 0.75 + 0.25 * Math.sin(t * 3 + i * 2.4);
+      ctx.beginPath(); ctx.arc(x, y, Math.max(1.3, h * 0.012), 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // poles, and the hoop on the right one
+    ctx.fillStyle = '#1e1230'; ctx.fillRect(px, 0, w * 0.014, gy); ctx.fillRect(lx - w * 0.014, 0, w * 0.014, gy);
+    const hy = h * 0.47, rl = w * 0.105, rx = px - w * 0.02 - rl / 2;
+    ctx.fillStyle = '#f6ecd8'; ctx.fillRect(px - w * 0.012, hy - h * 0.15, w * 0.012, h * 0.19);
+    // the ball: three hops across, then down through the net
+    const r = h * 0.05, x0 = w * 0.3;
+    let bx, by, inNet = 0;
+    if (cyc < 0.72) {
+      const u = cyc / 0.72, hop = (u * 3) % 1, lift = Math.floor(u * 3);
+      bx = x0 + (rx - x0) * u; by = gy - r - (lift * 0.13 + Math.sin(hop * Math.PI) * 0.13 + hop * 0.13) * h;
+      if (u > 0.92) by = Math.min(by, hy - r * 1.6);
+    } else {
+      const u = (cyc - 0.72) / 0.28; bx = rx; by = hy - r * 1.6 + (gy - r - hy + r * 1.6) * Math.min(1, u * u * 1.6);
+      inNet = Math.max(0, 1 - Math.abs(by - hy - r) / (r * 2));
+    }
+    ctx.strokeStyle = '#a03a26'; ctx.lineWidth = Math.max(1.5, h * 0.016);
+    ctx.beginPath(); ctx.ellipse(rx, hy, rl / 2, h * 0.014, 0, Math.PI, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(bx, gy + h * 0.02, r, r * 0.2, 0, 0, TAU); ctx.fill();
+    g = ctx.createRadialGradient(bx - r * 0.3, by - r * 0.1, r * 0.1, bx, by, r);
+    g.addColorStop(0, '#ffb26a'); g.addColorStop(0.6, '#e8702a'); g.addColorStop(1, '#9a3c1a');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(bx, by, r, 0, TAU); ctx.fill();
+    ctx.save(); ctx.translate(bx, by); ctx.rotate(t * 5);
+    ctx.strokeStyle = 'rgba(52,22,16,.85)'; ctx.lineWidth = Math.max(0.8, r * 0.09);
+    ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke();
+    ctx.restore();
+    // the net bulges while the ball is in it
+    ctx.strokeStyle = 'rgba(255,246,232,.85)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= 5; i++) {
+      const u = i / 5, tx = rx - rl / 2 + rl * u, bxn = rx + (u - 0.5) * rl * (0.55 + 0.35 * inNet);
+      ctx.moveTo(tx, hy); ctx.lineTo(bxn, hy + h * 0.1);
+      if (i < 5) { ctx.moveTo(tx, hy); ctx.lineTo(rx + (u + 0.2 - 0.5) * rl * (0.55 + 0.35 * inNet), hy + h * 0.1); }
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#ff5a34'; ctx.lineWidth = Math.max(1.5, h * 0.016);
+    ctx.beginPath(); ctx.ellipse(rx, hy, rl / 2, h * 0.014, 0, 0, Math.PI); ctx.stroke();
   };
 }
 

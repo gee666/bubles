@@ -3,15 +3,16 @@
 // A cell is painted once for every way it can be joined to its neighbours and
 // kept as a small picture, so a full well costs a couple of hundred drawImage
 // calls a frame.
-import { SHAPES, BOX } from './rules.js?v=6aac1bbf';
+import { SHAPES, BOX } from './rules.js?v=efcef782';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// I moon water, O honey, T heather, S moss, Z coral, J dusk blue, L amber
+// I moon water, O honey, T heather, S moss, Z coral, J dusk blue, L amber.
+// The stone itself is dark and muted; the colour is carried by the inlaid line and the sign.
 export const PAL = [null,
-  { h: 182, s: 50, l: 43 }, { h: 44, s: 70, l: 52 }, { h: 272, s: 42, l: 57 }, { h: 140, s: 36, l: 43 },
-  { h: 6, s: 60, l: 56 }, { h: 217, s: 56, l: 53 }, { h: 26, s: 72, l: 53 },
+  { h: 186, s: 42, l: 28 }, { h: 40, s: 50, l: 35 }, { h: 266, s: 30, l: 38 }, { h: 150, s: 30, l: 27 },
+  { h: 2, s: 44, l: 37 }, { h: 219, s: 44, l: 34 }, { h: 22, s: 52, l: 35 },
 ];
 export const hsl = (c, dl = 0, a = 1, ds = 0) => `hsla(${c.h},${clamp(c.s + ds, 0, 100)}%,${clamp(c.l + dl, 0, 100)}%,${a})`;
 export const glowColor = (k, a = 1) => `hsla(${PAL[k].h},90%,80%,${a})`;
@@ -102,28 +103,32 @@ export function createStones() {
     const c = PAL[k], size = dev + BLEED * 2, cv = document.createElement('canvas');
     cv.width = cv.height = size;
     const g = cv.getContext('2d'), rng = seeded(k * 97 + mask * 13 + 5), o = BLEED, ext = dev * 0.6;
-    const inset = dev * 0.045, rad = dev * 0.3, d = dev * 0.065;
+    const inset = dev * 0.035, rad = dev * 0.17, d = dev * 0.05;
     const path = (dx = 0, dy = 0) => cellPath(g, o + dx, o + dy, dev, mask, inset, rad, ext, k !== 2);
     path(); g.fillStyle = hsl(c); g.fill();
     g.save(); g.clip();
-    // pigment: soft blooms, lighter and darker, and a scatter of grains
+    // weathered stone: uneven pigment, then fine grain
     for (let i = 0; i < 5; i++) {
       const x = o + rng() * dev, y = o + rng() * dev, r = dev * (0.25 + rng() * 0.4), gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, rng() < 0.5 ? hsl(c, 14, 0.2) : hsl(c, -16, 0.26)); gr.addColorStop(1, hsl(c, 0, 0));
+      gr.addColorStop(0, rng() < 0.45 ? hsl(c, 9, 0.22) : hsl(c, -12, 0.32)); gr.addColorStop(1, hsl(c, 0, 0));
       g.fillStyle = gr; g.fillRect(0, 0, size, size);
     }
-    for (let i = 0; i < 26; i++) {
-      g.fillStyle = rng() < 0.6 ? hsl(c, 22, 0.16) : hsl(c, -24, 0.2);
-      g.beginPath(); g.arc(o + rng() * dev, o + rng() * dev, dev * (0.008 + rng() * 0.018), 0, TAU); g.fill();
+    for (let i = 0; i < 46; i++) {
+      g.fillStyle = rng() < 0.5 ? hsl(c, 20, 0.14) : hsl(c, -20, 0.26);
+      g.beginPath(); g.arc(o + rng() * dev, o + rng() * dev, dev * (0.006 + rng() * 0.012), 0, TAU); g.fill();
     }
-    // light from above on the free edges, shade below
-    g.lineWidth = d * 2.4;
-    g.strokeStyle = hsl(c, -24, 0.5); path(-d, -d); g.stroke();
-    g.strokeStyle = hsl(c, 30, 0.42, -10); path(d, d); g.stroke();
+    // a narrow bevel: light from above on the free edges, shade below
+    g.lineWidth = d * 2.2;
+    g.strokeStyle = hsl(c, -22, 0.6); path(-d, -d); g.stroke();
+    g.strokeStyle = hsl(c, 26, 0.34, -6); path(d, d); g.stroke();
+    // a fine bright line inlaid a little way in, following the outline of the whole piece
+    g.lineWidth = Math.max(1, dev * 0.032); g.strokeStyle = `hsla(${c.h},${Math.min(100, c.s + 40)}%,74%,.72)`; g.lineJoin = 'round';
+    cellPath(g, o, o, dev, mask, dev * 0.15, dev * 0.09, ext, k !== 2); g.stroke();
     g.restore();
-    g.lineWidth = Math.max(1.2, dev * 0.055); g.strokeStyle = hsl(c, -34, 0.95, -8); path(); g.stroke();
-    g.lineWidth = Math.max(1, dev * 0.06); g.strokeStyle = `hsla(${c.h},80%,86%,.42)`;
-    rune(g, k, o + dev / 2, o + dev / 2, dev * 0.2);
+    g.lineWidth = Math.max(1.2, dev * 0.05); g.strokeStyle = hsl(c, -30, 0.96, -6); path(); g.stroke();
+    // the sign, cut thin
+    g.lineWidth = Math.max(1, dev * 0.042); g.strokeStyle = `hsla(${c.h},${Math.min(100, c.s + 44)}%,82%,.85)`;
+    rune(g, k, o + dev / 2, o + dev / 2, dev * 0.17);
     return cv;
   }
 
@@ -131,10 +136,10 @@ export function createStones() {
     const size = Math.ceil(dev * 2.4), cv = document.createElement('canvas'), m = size / 2;
     cv.width = cv.height = size;
     const g = cv.getContext('2d'), gr = g.createRadialGradient(m, m, 0, m, m, m);
-    gr.addColorStop(0, `hsla(${PAL[k].h},90%,74%,.55)`); gr.addColorStop(0.35, `hsla(${PAL[k].h},90%,66%,.2)`); gr.addColorStop(1, `hsla(${PAL[k].h},90%,60%,0)`);
+    gr.addColorStop(0, `hsla(${PAL[k].h},90%,72%,.42)`); gr.addColorStop(0.35, `hsla(${PAL[k].h},90%,64%,.16)`); gr.addColorStop(1, `hsla(${PAL[k].h},90%,60%,0)`);
     g.fillStyle = gr; g.fillRect(0, 0, size, size);
-    g.lineWidth = Math.max(1.2, dev * 0.075); g.strokeStyle = `hsla(${PAL[k].h},100%,92%,.95)`;
-    rune(g, k, m, m, dev * 0.2);
+    g.lineWidth = Math.max(1.2, dev * 0.055); g.strokeStyle = `hsla(${PAL[k].h},100%,92%,.95)`;
+    rune(g, k, m, m, dev * 0.17);
     return cv;
   }
 

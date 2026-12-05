@@ -9,7 +9,7 @@ export function artFor(game) {
   return (ART[game.id] || plain)(game);
 }
 
-const ART = { bubbles, foxfire, moonseed, whalesong, chompers, sundunk };
+const ART = { bubbles, foxfire, moonseed, whalesong, chompers, sundunk, keepsake };
 
 // ------------------------------------------------------------- Bubbles
 // A little board of orbs hanging in a dusk sky. The guide dots sweep, a shot
@@ -623,6 +623,163 @@ function sundunk() {
     ctx.stroke();
     ctx.strokeStyle = '#ff5a34'; ctx.lineWidth = Math.max(1.5, h * 0.016);
     ctx.beginPath(); ctx.ellipse(rx, hy, rl / 2, h * 0.014, 0, 0, Math.PI); ctx.stroke();
+  };
+}
+
+// ------------------------------------------------------------- Keepsake
+// A small jigsaw on a cloth-covered table. The pieces lie around the frame and
+// go in one at a time, each with a flash of light. When the picture is whole
+// a band of light crosses it, and then the pieces slide back out.
+function keepsake() {
+  const COLS = 6, ROWS = 4, N = COLS * ROWS, STEP = 0.75, HOLD = 4.5, OUT = 1.2, LOOP = N * STEP + HOLD + OUT;
+  let rng = 23;
+  const rand = () => ((rng = (rng * 16807) % 2147483647) / 2147483647);
+  // which way the tab on each seam points
+  const H = [], V = [];
+  for (let r = 0; r <= ROWS; r++) H.push(Array.from({ length: COLS }, () => (rand() < 0.5 ? 1 : -1)));
+  for (let c = 0; c <= COLS; c++) V.push(Array.from({ length: ROWS }, () => (rand() < 0.5 ? 1 : -1)));
+  const order = Array.from({ length: N }, (_, i) => i);
+  for (let i = N - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [order[i], order[j]] = [order[j], order[i]]; }
+  const turn = new Array(N);
+  order.forEach((id, j) => { turn[id] = j; });
+  // where each piece waits: under the frame, or beside it
+  const wait = Array.from({ length: N }, () => { const z = rand(); return { z: z < 0.56 ? 0 : z < 0.78 ? 1 : 2, u: rand(), v: rand() }; });
+  let key = '', sprites = [], pw = 0, ph = 0, bx = 0, by = 0, bw = 0, bh = 0, pad = 0;
+
+  // one seam with its tab, from a to b; s says which side the tab is on
+  function tab(p, ax, ay, bx2, by2, s, hgt) {
+    const dx = bx2 - ax, dy = by2 - ay, len = Math.hypot(dx, dy), nx = (-dy / len) * hgt * s, ny = (dx / len) * hgt * s, T = 0.1;
+    const q = (l, w) => [ax + dx * l + nx * w, ay + dy * l + ny * w];
+    const pts = [[0.2, 0], [0.5, -T], [0.5 - T, T], [0.5 - 2 * T, 3 * T], [0.5 + 2 * T, 3 * T], [0.5 + T, T], [0.5, -T], [0.8, 0], [1, 0]].map(([l, w]) => q(l, w));
+    for (let i = 0; i < 9; i += 3) p.bezierCurveTo(pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], pts[i + 2][0], pts[i + 2][1]);
+  }
+  function outline(c, r) {
+    const p = new Path2D();
+    p.moveTo(0, 0);
+    if (r > 0) tab(p, 0, 0, pw, 0, H[r][c], ph); else p.lineTo(pw, 0);
+    if (c < COLS - 1) tab(p, pw, 0, pw, ph, V[c + 1][r], pw); else p.lineTo(pw, ph);
+    if (r < ROWS - 1) tab(p, pw, ph, 0, ph, -H[r + 1][c], ph); else p.lineTo(0, ph);
+    if (c > 0) tab(p, 0, ph, 0, 0, -V[c][r], pw); else p.lineTo(0, 0);
+    p.closePath();
+    return p;
+  }
+
+  // the picture being put together: balloons over hills at sunrise
+  function picture(W, Hh) {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh;
+    const g = cv.getContext('2d');
+    const sky = g.createLinearGradient(0, 0, 0, Hh);
+    sky.addColorStop(0, '#3f8f9a'); sky.addColorStop(0.42, '#f3c98a'); sky.addColorStop(0.7, '#f08d5e'); sky.addColorStop(1, '#c25a5c');
+    g.fillStyle = sky; g.fillRect(0, 0, W, Hh);
+    const sun = g.createRadialGradient(W * 0.3, Hh * 0.62, 0, W * 0.3, Hh * 0.62, W * 0.34);
+    sun.addColorStop(0, 'rgba(255,246,206,1)'); sun.addColorStop(0.16, 'rgba(255,226,150,.9)'); sun.addColorStop(1, 'rgba(255,200,120,0)');
+    g.fillStyle = sun; g.fillRect(0, 0, W, Hh);
+    for (const [x, y, s, a] of [[0.7, 0.2, 0.2, 0.5], [0.16, 0.14, 0.16, 0.4], [0.5, 0.36, 0.26, 0.35]]) {
+      g.fillStyle = `rgba(255,236,214,${a})`;
+      g.beginPath(); g.ellipse(W * x, Hh * y, W * s, Hh * 0.04, 0, 0, TAU); g.fill();
+    }
+    [['#7a4d6e', 0.66, 0.05, 0.9], ['#3f6f6a', 0.76, 0.06, 1.7], ['#24504a', 0.87, 0.04, 2.9]].forEach(([col, base, amp, f], i) => {
+      g.fillStyle = col; g.beginPath(); g.moveTo(0, Hh);
+      for (let x = 0; x <= W; x += 3) g.lineTo(x, Hh * (base + Math.sin((x / W) * 6.3 * f + i * 2.1) * amp));
+      g.lineTo(W, Hh); g.fill();
+    });
+    const balloon = (x, y, s, a, b) => {
+      g.fillStyle = a; g.beginPath(); g.ellipse(W * x, Hh * y, s, s * 1.12, 0, 0, TAU); g.fill();
+      g.fillStyle = b; g.beginPath(); g.ellipse(W * x, Hh * y, s * 0.42, s * 1.12, 0, 0, TAU); g.fill();
+      g.fillStyle = '#4a2f24'; g.fillRect(W * x - s * 0.2, Hh * y + s * 1.42, s * 0.4, s * 0.3);
+    };
+    balloon(0.72, 0.32, W * 0.085, '#c8423c', '#f4e3c0'); balloon(0.5, 0.2, W * 0.05, '#2f5f9a', '#f2c14e'); balloon(0.14, 0.34, W * 0.06, '#e58a3a', '#7a3f73'); balloon(0.9, 0.14, W * 0.035, '#4d9a6a', '#f4e3c0');
+    return cv;
+  }
+
+  function build(w, h, dpr) {
+    bw = w * 0.56; bh = (bw * ROWS) / COLS; bx = (w - bw) / 2; by = h * 0.13; pw = bw / COLS; ph = bh / ROWS; pad = Math.ceil(Math.max(pw, ph) * 0.34);
+    const pic = picture(Math.round(bw * dpr), Math.round(bh * dpr));
+    sprites = [];
+    for (let id = 0; id < N; id++) {
+      const c = id % COLS, r = (id / COLS) | 0, cv = document.createElement('canvas'), path = outline(c, r);
+      cv.width = Math.ceil((pw + pad * 2) * dpr); cv.height = Math.ceil((ph + pad * 2) * dpr);
+      const g = cv.getContext('2d');
+      g.scale(dpr, dpr); g.translate(pad, pad);
+      g.save(); g.clip(path);
+      g.drawImage(pic, -c * pw, -r * ph, bw, bh);
+      g.lineWidth = 1.6;
+      g.translate(0.8, 0.8); g.strokeStyle = 'rgba(255,250,235,.45)'; g.stroke(path);
+      g.translate(-1.6, -1.6); g.strokeStyle = 'rgba(10,6,4,.45)'; g.stroke(path);
+      g.restore();
+      g.lineWidth = 0.6; g.strokeStyle = 'rgba(24,16,10,.6)'; g.stroke(path);
+      sprites.push({ cv, path, hx: bx + c * pw, hy: by + r * ph });
+    }
+    for (let id = 0; id < N; id++) {
+      const s = sprites[id], q = wait[id], low = by + bh + h * 0.05;
+      if (q.z === 0) { s.wx = w * 0.04 + q.u * (w * 0.92 - pw); s.wy = low + q.v * Math.max(0, h * 0.97 - low - ph); }
+      else { s.wx = q.z === 1 ? w * 0.02 + q.u * (bx - pw - w * 0.05) : bx + bw + w * 0.03 + q.u * (w * 0.95 - bx - bw - pw); s.wy = h * 0.1 + q.v * (h * 0.8 - ph); }
+    }
+  }
+
+  return function draw(ctx, w, h, t) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), k2 = w + 'x' + h + 'x' + dpr;
+    if (k2 !== key) { key = k2; build(w, h, dpr); }
+    // the cloth, and window light wandering over it
+    const cloth = ctx.createLinearGradient(0, 0, w, h);
+    cloth.addColorStop(0, '#18302f'); cloth.addColorStop(1, '#0b171c');
+    ctx.fillStyle = cloth; ctx.fillRect(0, 0, w, h);
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const x = w * (0.3 + 0.24 * Math.sin(t * 0.21 + i * 1.9)), y = h * (0.3 + 0.2 * Math.cos(t * 0.17 + i * 2.4)), r = w * (0.2 + 0.06 * Math.sin(t * 0.3 + i));
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, 'rgba(255,196,110,.11)'); g.addColorStop(1, 'rgba(255,196,110,0)');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // the frame
+    ctx.fillStyle = 'rgba(3,9,13,.5)'; ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = 'rgba(246,213,138,.6)'; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 3, by - 3, bw + 6, bh + 6);
+
+    const tt = t % LOOP, built = N * STEP, leaving = tt > built + HOLD ? (tt - built - HOLD) / OUT : 0;
+    const soft = (v) => v * v * (3 - 2 * v);
+    const place = (id) => {
+      const s = sprites[id], t0 = turn[id] * STEP;
+      let k = tt < t0 ? 0 : Math.min(1, (tt - t0) / (STEP * 0.72));
+      if (leaving) k = 1 - Math.min(1, leaving * 1.15);
+      const e = soft(k), lift = Math.sin(k * Math.PI);
+      return { s, k, x: s.wx + (s.hx - s.wx) * e, y: s.wy + (s.hy - s.wy) * e - lift * h * 0.03, lift, age: tt - t0 - STEP * 0.72 };
+    };
+    const one = (p) => {
+      if (p.k < 1) { ctx.fillStyle = `rgba(0,0,0,${0.3 + 0.1 * p.lift})`; ctx.beginPath(); ctx.ellipse(p.x + pw * 0.56, p.y + ph * 0.62 + p.lift * h * 0.03, pw * 0.6, ph * 0.58, 0, 0, TAU); ctx.fill(); }
+      ctx.drawImage(p.s.cv, p.x - pad, p.y - pad, pw + pad * 2, ph + pad * 2);
+    };
+    // pieces in the frame first, then the ones lying about, then the one in the air
+    const all = [];
+    for (let id = 0; id < N; id++) all.push(place(id));
+    for (const p of all) if (p.k >= 1) one(p);
+    for (const p of all) if (p.k <= 0) one(p);
+    for (const p of all) if (p.k > 0 && p.k < 1) one(p);
+    // the flash of a piece that has just landed
+    ctx.globalCompositeOperation = 'lighter';
+    if (!leaving) for (const p of all) {
+      if (p.k < 1 || p.age < 0 || p.age > 0.7) continue;
+      const q = 1 - p.age / 0.7;
+      ctx.save(); ctx.translate(p.s.hx, p.s.hy);
+      ctx.globalAlpha = q * q * 0.6; ctx.fillStyle = '#fff1c8'; ctx.fill(p.s.path);
+      ctx.globalAlpha = q; ctx.strokeStyle = '#ffdf9a'; ctx.lineWidth = 1 + 2 * (1 - q); ctx.stroke(p.s.path);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+    // the whole picture: light crosses it
+    const sweep = (tt - built - 0.4) / 1.8;
+    if (sweep > 0 && sweep < 1 && !leaving) {
+      const c = bx - bw * 0.3 + sweep * bw * 1.6, g = ctx.createLinearGradient(c - bw * 0.2, by, c + bw * 0.2, by + bh * 0.3);
+      g.addColorStop(0, 'rgba(255,238,196,0)'); g.addColorStop(0.5, 'rgba(255,240,205,.5)'); g.addColorStop(1, 'rgba(255,238,196,0)');
+      ctx.fillStyle = g; ctx.fillRect(bx, by, bw, bh);
+    }
+    // dust in the light
+    for (let i = 0; i < 9; i++) {
+      const x = w * ((i * 0.37 + t * 0.008 * (1 + (i % 3))) % 1), y = h * (1 - ((i * 0.23 + t * 0.012 * (1 + (i % 4) * 0.4)) % 1));
+      ctx.fillStyle = `rgba(255,240,210,${0.12 + 0.12 * Math.sin(t * 0.8 + i)})`;
+      ctx.beginPath(); ctx.arc(x, y, 1 + (i % 3) * 0.5, 0, TAU); ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
   };
 }
 

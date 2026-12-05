@@ -75,4 +75,14 @@ export const GAMES = [
       return best > 0 ? 'Best: ' + fmt(best) : null;
     },
   },
+  {
+    id: 'keepsake',
+    name: 'Keepsake',
+    tags: ['jigsaw', 'your photos', 'calm'],
+    colors: ['#18302f', '#f6d58a', '#f08d5e', '#3f8f9a', '#7a4d6e', '#eadfc6'],
+    best(store) {
+      const most = store.get('most', 0);
+      return most > 0 ? 'Largest: ' + fmt(most) + ' pieces' : null;
+    },
+  },
 ];

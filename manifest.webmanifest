@@ -23,6 +23,7 @@
     { "name": "Moonseed", "short_name": "Moonseed", "url": "games/moonseed/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Whalesong", "short_name": "Whalesong", "url": "games/whalesong/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Chompers", "short_name": "Chompers", "url": "games/chompers/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Sundunk", "short_name": "Sundunk", "url": "games/sundunk/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Sundunk", "short_name": "Sundunk", "url": "games/sundunk/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Keepsake", "short_name": "Keepsake", "url": "games/keepsake/", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

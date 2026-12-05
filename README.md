@@ -1,6 +1,6 @@
 # Mini Games Collection
 
-Small games that run in the browser. Every picture in them is drawn by code while you play. Play them at https://gee666.github.io/mini-games-collection/
+Small games that run in the browser. Nearly every picture in them is drawn by code while you play. Play them at https://gee666.github.io/mini-games-collection/
 
 The front page has one card per game. Tap a card to play. The round button with four dots, in the top corner of a game, brings you back.
 
@@ -61,6 +61,16 @@ One-button basketball on a roof, after Tap-Tap Shots. A tap throws the ball up a
 There is no timer bar. The sun goes down at the end of the street while you play, and every basket pushes it back up. The sky, the city and the roof go from afternoon through sunset to dusk with it. When the sun is gone the game ends the next time the ball lands, and a ball still in the air may drop in and save the day. Then the windows light up and paper lanterns rise over the city. During play a lantern drifts up through the court now and then. Hitting it is worth a point and some daylight.
 
 The sky, sun, clouds and the three rows of buildings are one fragment shader driven by a single number, the height of the sun. The roof, hoops, bulbs, pigeons and ball are drawn on a 2D canvas in colours mixed from the same number. Each net is a small cloth of 36 points and the ball pushes its threads aside. The hoop that is not in use folds up against its pole and slides to a new height. The music is a four-chord loop with a soft beat, made in the page. The rules are in `games/sundunk/src/game.js`, apart from all drawing. Add `?debug` to the URL for helpers on `window.__dbg`.
+
+### Keepsake
+
+A jigsaw table. Pick one of six painted pictures or add a photo of your own, choose a size from about 32 to about 1000 pieces, and put it back together. Pieces never turn. They wait on a tape along the edge of the screen. Drag one up onto the table, leave it anywhere, or drop it near its place in the frame. There it slides in, lights up and stays.
+
+Pinch or use the wheel to zoom, and drag the bare table to move around. Two quick taps show the whole frame again. The eye button brings out the finished picture as a card you can drag about and tap to enlarge. The small button on that card puts a faint copy of the picture inside the frame. Another button keeps only the edge pieces on the tape, and another sends every loose piece back to it. On a phone held sideways the tape runs down the right side.
+
+Your own pictures never leave the device. The page scales a photo down to 2048 pixels on its long side and keeps it as a JPEG in IndexedDB, with a small copy for the gallery. That is about half a megabyte a picture, and a browser gives a site a share of the free disk, so a phone holds hundreds of them. Every move is saved there too, one unfinished puzzle per picture. Clearing the site's data removes them, and Safari clears a site that has not been opened for a week unless it is installed on the home screen.
+
+These six pictures are the only ones in the collection that code did not draw. They were generated in the house style described in `AGENTS.md`. Everything around them is live: the cloth and the leaf-broken sunlight on it are a fragment shader, and dust drifts over the table. Each piece is cut out of the picture once, with its bevel, into sheets of sprites, so a thousand pieces cost a thousand `drawImage` calls. A placed piece is stamped onto one canvas the size of the picture and costs nothing after that. The shapes of the pieces are in `games/keepsake/src/cut.js`, apart from all drawing, and the table is in `table.js`. Add `?debug` to the URL for helpers on `window.__dbg`.
 
 ## How the repo is laid out
 

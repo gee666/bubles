@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Keepsake · Mini Games Collection</title>
+<meta name="description" content="A jigsaw table by a sunlit window. Cut any picture of your own into 32 to 1000 pieces and put it back together.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath d=%27M5 9h7.5a3.5 3.5 0 1 1 7 0H27v7.5a3.5 3.5 0 1 0 0 7V27H5v-3.5a3.5 3.5 0 1 0 0-7z%27 fill=%27%23e9b44c%27 stroke=%27%235a3a12%27 stroke-width=%272%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<link rel="manifest" href="../../manifest.webmanifest">
+<meta name="theme-color" content="#0b151a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mini Games">
+<link rel="apple-touch-icon" href="../../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+<style>
+  :root { --paper: #eadfc6; --gold: #f6d58a; --deep: #0b151a; --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
+  html, body { margin: 0; height: 100%; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; background: radial-gradient(ellipse at 34% 30%, #17292c, #0b151a 70%); overflow: hidden; touch-action: none; }
+  body { font-family: 'Caveat', 'Segoe Print', cursive; color: var(--paper); user-select: none; -webkit-user-select: none; }
+  [hidden] { display: none !important; }
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  canvas#room, canvas#table, canvas#dust { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  canvas#table { touch-action: none; visibility: hidden; }
+  body.playing canvas#table { visibility: visible; }
+  canvas#dust, #grain { pointer-events: none; }
+  /* the weave of the cloth */
+  #grain { position: fixed; inset: -50%; mix-blend-mode: overlay; opacity: .2;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 1.2 -.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+  /* ---------------------------------------------------------------- top bar */
+  #hud { position: fixed; left: 0; right: 0; top: 0; z-index: 6; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: calc(8px + var(--st)) calc(12px + var(--sr)) 0 calc(12px + var(--sl)); pointer-events: none; text-shadow: 0 1px 8px rgba(0,0,0,.8); }
+  #hud .side { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #hud button { pointer-events: auto; flex: none; font-size: 25px; line-height: 1; background: rgba(8,18,24,.6); border: 1.5px solid rgba(234,223,198,.4); border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; width: 42px; height: 42px; padding: 0; display: grid; place-items: center; transition: background .2s, transform .2s, opacity .3s, border-color .2s, color .2s; }
+  #hud button svg { display: block; }
+  #hud button:hover { background: rgba(234,223,198,.16); }
+  #hud button:active { transform: scale(.92); }
+  #hud button.off { opacity: .45; text-decoration: line-through; }
+  #hud button.on { color: #1a1408; background: var(--gold); border-color: #fff0c8; text-shadow: none; }
+  #prog { font-size: 25px; font-weight: 700; white-space: nowrap; letter-spacing: .01em; }
+  #prog i { font-style: normal; font-weight: 500; opacity: .6; }
+  .play { display: none !important; }
+  body.playing .play { display: grid !important; }
+  body.playing #prog { display: block !important; }
+  body.playing .gal, body.won .tool { display: none !important; }
+
+  /* ---------------------------------------------------------------- the pictures to choose from */
+  #gallery { position: fixed; inset: 0; z-index: 2; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; -webkit-overflow-scrolling: touch; transition: opacity .5s; scrollbar-width: thin; scrollbar-color: rgba(234,223,198,.25) transparent; }
+  body.playing #gallery { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .5s, visibility 0s .5s; }
+  #gallery header { text-align: center; padding: calc(54px + var(--st)) 20px 6px; text-shadow: 0 2px 16px rgba(0,0,0,.9); }
+  h1 { font: italic 600 clamp(56px, 13vw, 112px)/1.05 'Cormorant Garamond', Georgia, serif; margin: 0; letter-spacing: .01em; padding: 0 .14em .1em;
+    background: linear-gradient(100deg, #fff3d6 8%, #f6d58a 34%, #f0a878 54%, #a9dcd0 80%, #eef4f2 100%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: sheen 12s ease-in-out infinite alternate; filter: drop-shadow(0 4px 20px rgba(0,0,0,.6)); text-shadow: none; }
+  @keyframes sheen { to { background-position: 100% 0; } }
+  #gallery header p { font-size: clamp(21px, 3vw, 27px); margin: 0; opacity: .8; line-height: 1.1; }
+  #grid { list-style: none; margin: 0 auto; padding: 22px calc(16px + var(--sr)) calc(40px + var(--sb)) calc(16px + var(--sl)); max-width: 1120px; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 18px 16px; }
+  @media (min-width: 720px) { #grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 26px 24px; } }
+  #grid li { animation: rise .7s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+  .pic { --tilt: 0deg; position: relative; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; overflow: hidden; background: #10191d; border: 1.5px solid rgba(234,223,198,.34); border-radius: 18px 24px 20px 16px / 18px 16px 24px 20px;
+    box-shadow: 0 10px 28px rgba(0,0,0,.45); transform: rotate(var(--tilt)); transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s, border-color .35s; }
+  #grid li:nth-child(3n+1) .pic { --tilt: -.9deg; }
+  #grid li:nth-child(3n+2) .pic { --tilt: .7deg; }
+  #grid li:nth-child(3n) .pic { --tilt: -.3deg; }
+  .pic:hover, .pic:focus-visible { transform: translateY(-5px) rotate(0deg) scale(1.02); box-shadow: 0 20px 44px rgba(0,0,0,.55); border-color: rgba(246,213,138,.75); outline: none; }
+  .pic:active { transform: scale(.97); }
+  .pic img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  /* light slides over each print now and then */
+  .pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, rgba(255,240,205,0) 38%, rgba(255,240,205,.22) 50%, rgba(255,240,205,0) 62%); background-size: 300% 100%; background-position: 130% 0; animation: glint 9s ease-in-out infinite; pointer-events: none; }
+  #grid li:nth-child(2n) .pic::after { animation-delay: -3s; }
+  #grid li:nth-child(3n) .pic::after { animation-delay: -6s; }
+  @keyframes glint { 0%, 55% { background-position: 130% 0; } 100% { background-position: -40% 0; } }
+  .pic .tag { position: absolute; left: 8px; bottom: 8px; font-size: 20px; line-height: 1; padding: 2px 10px 4px; background: rgba(8,16,22,.78); border: 1.5px solid rgba(246,213,138,.55); border-radius: 14px 16px 14px 12px; }
+  .pic .seal { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; color: #1a1408; background: var(--gold); border-radius: 50%; box-shadow: 0 2px 10px rgba(0,0,0,.5); }
+  .pic.add { border-style: dashed; border-color: rgba(246,213,138,.6); background: rgba(246,213,138,.05); box-shadow: none; display: grid; place-items: center; color: var(--gold); }
+  .pic.add::after { display: none; }
+  .pic.add svg { width: 44%; max-width: 92px; height: auto; animation: bob 5s ease-in-out infinite; filter: drop-shadow(0 4px 12px rgba(0,0,0,.5)); }
+  @keyframes bob { 0%, 100% { transform: translateY(3px) rotate(-5deg); } 50% { transform: translateY(-4px) rotate(4deg); } }
+
+  /* ---------------------------------------------------------------- how many pieces */
+  #setup { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: rgba(4,9,12,.8); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; touch-action: manipulation; }
+  #setup.on { opacity: 1; visibility: visible; transition: opacity .3s; }
+  .sheet { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: calc(14px + var(--st)) 16px calc(16px + var(--sb)); max-width: 100vw; box-sizing: border-box; transform: translateY(14px); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  #setup.on .sheet { transform: none; }
+  .shot { position: relative; line-height: 0; border: 5px solid #efe6d0; border-radius: 3px; box-shadow: 0 16px 50px rgba(0,0,0,.6); transform: rotate(-.6deg); background: #10191d; }
+  .shot img { display: block; max-width: min(88vw, 760px); max-height: calc(100vh - 262px - var(--st) - var(--sb)); max-height: calc(100dvh - 262px - var(--st) - var(--sb)); min-width: 80px; min-height: 60px; }
+  .shot canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .opts { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(86vw, 380px); }
+  .count { display: flex; align-items: baseline; gap: 10px; line-height: 1; }
+  .count b { font-size: 58px; font-weight: 700; min-width: 2.1em; text-align: right; }
+  .count span { font-size: 26px; opacity: .75; min-width: 3em; }
+  #setRange { display: block; width: 100%; height: 36px; margin: 0; padding: 0; -webkit-appearance: none; appearance: none; background: none; cursor: pointer; touch-action: pan-y; }
+  #setRange::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--gold) var(--at, 10%), rgba(234,223,198,.22) var(--at, 10%)); }
+  #setRange::-moz-range-track { height: 6px; border-radius: 3px; background: rgba(234,223,198,.22); }
+  #setRange::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--gold); }
+  #setRange::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -11px; border-radius: 50%; background: var(--paper); border: 0; box-shadow: 0 1px 8px rgba(0,0,0,.7); }
+  #setRange::-moz-range-thumb { width: 28px; height: 28px; border-radius: 50%; background: var(--paper); border: 0; box-shadow: 0 1px 8px rgba(0,0,0,.7); }
+  #setRange:focus-visible { outline: 2px dashed var(--paper); outline-offset: 3px; }
+  .go { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 6px; }
+  .big { font-size: 31px; font-weight: 700; color: #14110a; background: #f0e6cf; border: 0; padding: 5px 36px 9px; border-radius: 46% 54% 52% 48% / 60% 55% 45% 40%; box-shadow: 0 4px 22px rgba(0,0,0,.5), 0 0 30px rgba(246,213,138,.22); transition: transform .2s; white-space: nowrap; }
+  .big:hover { transform: scale(1.05) rotate(-1.5deg); }
+  .big:active { transform: scale(.96); }
+  .quiet { font-size: 24px; padding: 3px 20px 6px; background: none; border: 1.5px solid rgba(234,223,198,.4); border-radius: 20px 24px 22px 18px; white-space: nowrap; }
+  .corner { position: absolute; top: calc(8px + var(--st)); width: 42px; height: 42px; padding: 0; display: grid; place-items: center; font-size: 22px; white-space: nowrap; background: rgba(8,18,24,.7); border: 1.5px solid rgba(234,223,198,.4); border-radius: 48% 52% 50% 50% / 52% 48% 52% 48%; z-index: 1; }
+  #setClose { right: 10px; }
+  #setDel { left: 10px; transition: width .2s; }
+  #setDel.sure { width: auto; padding: 0 14px 3px; color: #ffb4a0; border-color: #ffb4a0; border-radius: 20px; }
+  @media (orientation: landscape) and (max-height: 620px) {
+    .sheet { flex-direction: row; gap: 26px; padding: calc(10px + var(--st)) calc(64px + var(--sr)) calc(10px + var(--sb)) calc(64px + var(--sl)); }
+    .shot img { max-width: calc(100vw - 440px); max-height: calc(100vh - 34px); max-height: calc(100dvh - 34px); }
+    .opts { width: min(40vw, 300px); }
+    .count b { font-size: 46px; }
+    #setClose { right: calc(10px + var(--sr)); } #setDel { left: calc(10px + var(--sl)); }
+  }
+
+  /* ---------------------------------------------------------------- the finished picture, to look at while playing */
+  #lid { position: fixed; z-index: 5; left: 12px; top: 64px; padding: 0; line-height: 0; border: 4px solid #efe6d0; border-radius: 3px; background: #10191d; box-shadow: 0 12px 34px rgba(0,0,0,.6); transform: rotate(-1.2deg) scale(.8); transform-origin: top left; opacity: 0; visibility: hidden; transition: opacity .25s, transform .3s cubic-bezier(.2,.8,.2,1), visibility 0s .3s; touch-action: none; cursor: grab; }
+  #lid.on { opacity: 1; visibility: visible; transform: rotate(-1.2deg); transition: opacity .25s, transform .3s cubic-bezier(.2,.8,.2,1); }
+  #lid img { display: block; max-width: min(42vw, 300px); max-height: min(32vh, 300px); pointer-events: none; }
+  #lid.wide { transform: rotate(0deg); }
+  #lid.wide img { max-width: min(94vw - 8px, 1000px); max-height: calc(100vh - 190px); }
+  #ghost { position: absolute; right: -12px; bottom: -12px; width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: rgba(8,18,24,.92); border: 1.5px solid rgba(234,223,198,.5); border-radius: 50%; box-shadow: 0 3px 12px rgba(0,0,0,.5); transition: background .2s, color .2s; }
+  #ghost.on { color: #1a1408; background: var(--gold); border-color: #fff0c8; }
+
+  /* ---------------------------------------------------------------- small things */
+  #win { position: fixed; z-index: 7; left: 50%; bottom: calc(18px + var(--sb)); transform: translate(-50%, 24px); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; text-align: center; padding: 8px 30px 16px; background: rgba(7,14,19,.84); border: 1.5px solid rgba(246,213,138,.5); border-radius: 26px 32px 28px 24px; box-shadow: 0 14px 44px rgba(0,0,0,.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); opacity: 0; visibility: hidden; transition: opacity .7s, transform .7s cubic-bezier(.2,.8,.2,1), visibility 0s .7s; }
+  #win.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .7s, transform .7s cubic-bezier(.2,.8,.2,1); }
+  #win h2 { font: italic 600 clamp(38px, 8vw, 60px)/1.05 'Cormorant Garamond', Georgia, serif; margin: 0; color: var(--gold); }
+  #win p { font-size: 26px; margin: 0 0 10px; line-height: 1.1; white-space: nowrap; }
+  #win .big { font-size: 27px; padding: 3px 30px 7px; }
+  #load { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(4,9,12,.55); opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+  #load.on { opacity: 1; visibility: visible; transition: opacity .25s; }
+  #load svg { width: 84px; height: 84px; transform: rotate(-90deg); }
+  #load .turn { animation: turn 1.6s linear infinite; transform-origin: 50% 50%; }
+  @keyframes turn { to { transform: rotate(360deg); } }
+  #note { position: fixed; z-index: 7; left: 50%; top: calc(64px + var(--st)); transform: translate(-50%, -8px); font-size: clamp(20px, 2.8vw, 25px); line-height: 1; white-space: nowrap; padding: 3px 16px 6px; background: rgba(8,18,26,.8); border: 1.5px solid rgba(234,223,198,.3); border-radius: 22px 26px 22px 20px; opacity: 0; transition: opacity .6s, transform .6s; pointer-events: none; max-width: calc(100vw - 32px); box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; }
+  #note.on { opacity: 1; transform: translate(-50%, 0); }
+  #upd { position: fixed; z-index: 7; left: 50%; top: calc(104px + var(--st)); transform: translateX(-50%); display: none; font-size: 20px; padding: 3px 16px 5px; color: #0c1620; background: #e6eef2; border-radius: 18px; cursor: pointer; box-shadow: 0 3px 14px rgba(0,0,0,.5); white-space: nowrap; }
+  #upd.on { display: block; }
+  body.drop #gallery::after { content: ''; position: fixed; inset: 12px; border: 3px dashed var(--gold); border-radius: 26px; pointer-events: none; }
+
+  @media (max-width: 420px) {
+    #hud { gap: 6px; padding-left: calc(8px + var(--sl)); padding-right: calc(8px + var(--sr)); }
+    #hud .side { gap: 6px; }
+    #hud button { width: 40px; height: 40px; }
+    #prog { font-size: 22px; }
+  }
+  @media (max-height: 480px) {
+    #gallery header { padding-top: calc(8px + var(--st)); }
+    h1 { font-size: 54px; }
+    #win { left: auto; right: calc(14px + var(--sr)); transform: translate(0, 24px); padding: 4px 22px 12px; }
+    #win.on { transform: none; }
+    #win h2 { font-size: 34px; } #win p { font-size: 22px; margin-bottom: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { h1, .pic::after, .pic.add svg, #grid li { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="room"></canvas>
+<div id="grain"></div>
+<canvas id="table"></canvas>
+<canvas id="dust"></canvas>
+
+<main id="gallery">
+  <header>
+    <h1>Keepsake</h1>
+    <p>Any picture, cut to pieces.</p>
+  </header>
+  <ul id="grid"></ul>
+</main>
+
+<div id="hud">
+  <div class="side">
+    <button id="back" class="play" title="Pictures" aria-label="Back to the pictures"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div id="prog" class="play" aria-live="off"></div>
+  </div>
+  <div class="side">
+    <button id="eye" class="play tool" title="The picture" aria-label="Show the picture" aria-pressed="false"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+    <button id="edges" class="play tool" title="Edge pieces only" aria-label="Show edge pieces only" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="1.5" stroke-width="2.6"/><rect x="9.5" y="9.5" width="5" height="5" rx=".8" stroke-width="1.3" stroke-dasharray="1.6 1.8"/></svg></button>
+    <button id="sweep" class="play tool" title="Loose pieces back to the tape" aria-label="Put the loose pieces back on the tape"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.500v9.500M8 9.500l4 4 4-4"/><path d="M3.5 14.500v4a1.5 1.5 0 0 0 1.5 1.500h14a1.5 1.5 0 0 0 1.5-1.500v-4"/></svg></button>
+    <button id="home" class="gal" title="All games" aria-label="All games"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="5.5" cy="5.5" r="3.4"/><circle cx="14.5" cy="5.5" r="3.4"/><circle cx="5.5" cy="14.5" r="3.4"/><circle cx="14.5" cy="14.5" r="3.4"/></svg></button>
+    <button id="snd" title="Sound" aria-label="Sound">&#9834;</button>
+  </div>
+</div>
+
+<div id="lid" aria-hidden="true">
+  <img id="lidImg" alt="" draggable="false">
+  <button id="ghost" title="Faint picture in the frame" aria-label="Show a faint picture in the frame" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><rect x="3.5" y="3.5" width="12" height="12" rx="1.5" stroke-dasharray="2.2 2"/><rect x="8.5" y="8.5" width="12" height="12" rx="1.5" fill="currentColor" fill-opacity=".3"/></svg></button>
+</div>
+
+<div id="setup" role="dialog" aria-label="Choose the number of pieces">
+  <button id="setDel" class="corner" title="Delete this picture" aria-label="Delete this picture" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.500h5V7M6.5 7l.9 12.500h9.200L17.5 7M10 10.500v6M14 10.500v6"/></svg></button>
+  <button id="setClose" class="corner" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <div class="sheet">
+    <div class="shot"><img id="setImg" alt="" draggable="false"><canvas id="setCut"></canvas></div>
+    <div class="opts">
+      <div class="count"><b id="setN">48</b><span>pieces</span></div>
+      <input id="setRange" type="range" min="0" max="11" step="1" value="1" aria-label="Number of pieces">
+      <div class="go">
+        <button id="setPlay" class="big">Play</button>
+        <button id="setNew" class="quiet" hidden>New</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="win" role="status">
+  <h2>Complete</h2>
+  <p id="winText"></p>
+  <button id="winMore" class="big">Pictures</button>
+</div>
+
+<div id="load" aria-hidden="true"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="34" fill="none" stroke="rgba(234,223,198,.2)" stroke-width="5"/><circle id="loadArc" cx="42" cy="42" r="34" fill="none" stroke="#f6d58a" stroke-width="5" stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="160"/></svg></div>
+<div id="note" role="status"></div>
+<div id="upd">New version, tap to load</div>
+<input id="file" type="file" accept="image/*" hidden>
+
+<script type="module" src="src/main.js?v=c73f480e"></script>
+<script>
+// Loads the new game after a deployment. tools/stamp.mjs writes the same hash
+// into the module URL above and into version.json. The page asks for
+// version.json past every cache when it is opened or brought back to the front,
+// and if the hash there is not its own it loads itself again under a new URL,
+// which no cache has a copy of. During a puzzle it only offers to.
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var mine = (/[?&]v=([0-9a-f]+)/.exec(document.querySelector('script[type=module]').src) || [])[1], next = null;
+  var q = new URLSearchParams(location.search), came = q.get('v');
+  if (came) {
+    // we were sent here for a version and did not get it: do not try that one again
+    if (came !== mine) try { sessionStorage.setItem('mini-games:keepsake:failed', came); } catch (e) {}
+    q.delete('v'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
+  }
+  function go() {
+    try { if (sessionStorage.getItem('mini-games:keepsake:failed') === next) return; } catch (e) {}
+    var p = new URLSearchParams(location.search); p.set('v', next);
+    location.replace(location.pathname + '?' + p + location.hash);
+  }
+  function check() {
+    if (!mine || document.hidden) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      if (!j || !j.v || j.v === mine) return;
+      next = j.v;
+      // the puzzle is saved after every move, so a reload loses nothing; still, ask first in the middle of one
+      if (document.body.classList.contains('playing') || $('setup').classList.contains('on')) $('upd').classList.add('on'); else go();
+    }).catch(function () {});
+  }
+  $('upd').onclick = go;
+  $('home').onclick = function () { location.href = '../../'; };
+  addEventListener('pageshow', check);
+  document.addEventListener('visibilitychange', check);
+  setInterval(check, 5 * 60 * 1000);
+})();
+// the whole collection installs as one app; the worker lives at the site root
+if ('serviceWorker' in navigator) addEventListener('load', function () {
+  navigator.serviceWorker.register('../../sw.js', { scope: '../../' }).catch(function () {});
+});
+</script>
+</body>
+</html>

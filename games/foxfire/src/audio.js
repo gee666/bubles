@@ -1,20 +1,25 @@
 // Sound, all of it made in the browser: soft bells for the wisps, a wet blip
 // when one flows, and a quiet night underneath (wind, a cricket now and then).
+//
+// The night goes through one gain (`bg`) and the game's own sounds through
+// another (`out`). setLevels() sets both; see shared/sound-panel.js.
 
 const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
 const note = (i, base = 392) => base * Math.pow(2, SCALE[Math.max(0, Math.min(SCALE.length - 1, i))] / 12);
 
-export function createSound(startOn) {
-  let ac = null, out = null, on = startOn, night = null, cricketTimer = 0;
+export function createSound() {
+  let ac = null, out = null, bg = null, night = null, cricketTimer = 0;
+  let music = 1, level = 1; // 0 is silent, 1 is normal
 
   function start() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return true; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ac = new AC();
-    out = ac.createGain(); out.gain.value = on ? 0.9 : 0;
+    out = ac.createGain(); out.gain.value = 0.9 * level;
+    bg = ac.createGain(); bg.gain.value = 0.9 * music;
     const comp = ac.createDynamicsCompressor();
-    out.connect(comp); comp.connect(ac.destination);
+    out.connect(comp); bg.connect(comp); comp.connect(ac.destination);
     // a short echo stands in for the space between the trees
     const delay = ac.createDelay(1), fb = ac.createGain(), wet = ac.createGain(), lp = ac.createBiquadFilter();
     delay.delayTime.value = 0.27; fb.gain.value = 0.32; wet.gain.value = 0.3; lp.type = 'lowpass'; lp.frequency.value = 2200;
@@ -34,8 +39,8 @@ export function createSound(startOn) {
     lfo.frequency.value = 0.07; depth.gain.value = 0.03; lfo.connect(depth); depth.connect(night.gain); lfo.start();
     const sweep = ac.createOscillator(), sd = ac.createGain();
     sweep.frequency.value = 0.045; sd.gain.value = 160; sweep.connect(sd); sd.connect(bp.frequency); sweep.start();
-    src.connect(bp); bp.connect(night); night.connect(out); src.start();
-    cricketTimer = setInterval(() => { if (on && ac.state === 'running' && !document.hidden && Math.random() < 0.3) cricket(); }, 2600);
+    src.connect(bp); bp.connect(night); night.connect(bg); src.start();
+    cricketTimer = setInterval(() => { if (music && ac.state === 'running' && !document.hidden && Math.random() < 0.3) cricket(); }, 2600);
   }
 
   function cricket() {
@@ -43,12 +48,12 @@ export function createSound(startOn) {
     for (let i = 0; i < n; i++) {
       const o = ac.createOscillator(), g = ac.createGain(), t = t0 + i * 0.075;
       o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.012, t + 0.012); g.gain.linearRampToValueAtTime(0, t + 0.05);
-      o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.06);
+      o.connect(g); g.connect(bg); o.start(t); o.stop(t + 0.06);
     }
   }
 
   function bell(freq, when = 0, vol = 0.16, dur = 0.9, type = 'sine') {
-    if (!ac || !on) return;
+    if (!ac || !level) return;
     const t = ac.currentTime + when, g = ac.createGain();
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     g.connect(out);
@@ -60,7 +65,7 @@ export function createSound(startOn) {
   }
 
   function blip(f0, f1, dur, vol = 0.14, when = 0) {
-    if (!ac || !on) return;
+    if (!ac || !level) return;
     const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
     o.type = 'sine'; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0008, t + dur + 0.08);
@@ -69,11 +74,11 @@ export function createSound(startOn) {
 
   return {
     start,
-    get on() { return on; },
-    toggle() {
-      on = !on;
-      if (start() && out) out.gain.setTargetAtTime(on ? 0.9 : 0, ac.currentTime, 0.05);
-      return on;
+    // m: the night under the game. l: the game's own sounds.
+    setLevels(m, l) {
+      music = m; level = l;
+      if (!ac) return;
+      bg.gain.setTargetAtTime(0.9 * m, ac.currentTime, 0.05); out.gain.setTargetAtTime(0.9 * l, ac.currentTime, 0.05);
     },
     select(kind) { bell(note(kind % 8), 0, 0.13, 0.7); },
     flow(steps) { const d = 0.22 + Math.min(steps, 12) * 0.035; blip(300, 760, d, 0.1); blip(520, 240, d * 0.6, 0.05, 0.02); },

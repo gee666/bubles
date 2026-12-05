@@ -9,12 +9,13 @@
 // Everything is drawn on one 2D canvas, back to front: forest, the foxes
 // behind the board, the board, wisps, the foxes in front, leaves and lights.
 // Add ?debug to the URL for a few helpers on window.__dbg.
-import { N, KINDS, WILD, idx, col, row, findPath, reachable, findLines, points, emptyCells } from './rules.js?v=5b7a6e23';
-import { createForest } from './forest.js?v=5b7a6e23';
-import { createFoxes, sheet } from './fox.js?v=5b7a6e23';
-import { createWisps, smoothPath, PAL } from './wisps.js?v=5b7a6e23';
-import { createSound } from './audio.js?v=5b7a6e23';
-import { gameStorage } from '../../../shared/storage.js?v=5b7a6e23';
+import { N, KINDS, WILD, idx, col, row, findPath, reachable, findLines, points, emptyCells } from './rules.js?v=f1027e0b';
+import { createForest } from './forest.js?v=f1027e0b';
+import { createFoxes, sheet } from './fox.js?v=f1027e0b';
+import { createWisps, smoothPath, PAL } from './wisps.js?v=f1027e0b';
+import { createSound } from './audio.js?v=f1027e0b';
+import { gameStorage } from '../../../shared/storage.js?v=f1027e0b';
+import { soundPanel } from '../../../shared/sound-panel.js?v=f1027e0b';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -25,7 +26,7 @@ const $ = (id) => document.getElementById(id);
 const fmt = (n) => Number(n).toLocaleString('en-US');
 
 const store = gameStorage('foxfire');
-const sound = createSound(store.get('sound', true));
+const sound = createSound();
 const forest = createForest(), foxes = createFoxes(), wisps = createWisps();
 const canvas = $('view'), g = canvas.getContext('2d');
 
@@ -528,6 +529,8 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerleave', () => { pointer.on = false; hover = -1; hoverPath = null; });
 canvas.addEventListener('pointerdown', (e) => {
   sound.start();
+  // a tap beside the open sound panel only closes it
+  if (panel.open) { panel.close(); return; }
   const i = cellAt(e.clientX, e.clientY);
   if (e.pointerType !== 'mouse') { hover = -1; hoverPath = null; }
   if (i >= 0) tap(i); else if (phase === 'idle' && sel >= 0) select(-1);
@@ -555,8 +558,16 @@ $('again').onclick = () => {
   armed = performance.now(); note('Tap again to start over.');
 };
 $('undo').onclick = undo;
-$('snd').onclick = () => { const on = sound.toggle(); store.set('sound', on); $('snd').classList.toggle('off', !on); };
-$('snd').classList.toggle('off', !sound.on);
+// background sound and game sounds have a switch and a volume each
+const panel = soundPanel({
+  store, button: $('snd'),
+  onChange({ music, fx }, which, done) {
+    // the first call only reports the saved levels; sound may not start before a tap
+    if (which) sound.start();
+    sound.setLevels(music, fx);
+    if (which === 'fx' && done) sound.select(2);
+  },
+});
 
 let resizeTimer = 0;
 addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layout, 120); });
